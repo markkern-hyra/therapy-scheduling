@@ -1,0 +1,172 @@
+# Runbook: Therapy Scheduling
+
+**Runbook** — інструкція «що робити, коли щось пішло не так», написана заздалегідь, на спокійну голову. Кожен розділ
+відповідає на три питання: як зрозуміти, що це саме воно; що зробити першим; як перевірити, що допомогло.
+
+Продукт: внутрішній застосунок однієї практики психотерапії — картки клієнтів, утримання й підтвердження слотів
+терапевтів, статус страхування, чернетка картки з тексту звернення (помічник на Claude API). Дані лише синтетичні
+(`*@example.test`).
+
+Останнє оновлення: 2026-11-26, версія продукту: `v1.0.0` (після приймання PM).
+
+## Хто отримує алерт і кого кликати
+
+| Роль | Хто (GitHub-логін) | Коли кликати |
+|---|---|---|
+| Черговий розробник (отримує алерт) | @markkern-hyra | будь-який червоний smoke чи повідомлення «ПОМИЛКА СЕРВЕРА» |
+| PM (говорить із клієнтом) | @HryhoriiHaponiukQuitCode | SEV1–SEV2 — одразу; SEV3 — у робочий час |
+| Резерв | немає (один розробник на це репо) | — |
+
+- **Канал алерту:** Telegram-група алертів цього продукту; у ній черговий розробник і PM. Бот пише туди з
+  `.github/workflows/smoke.yml` (секрети GitHub `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) і з `src/instrumentation.ts`
+  (ті самі назви — змінні Vercel Production і Preview).
+- **Серйозність** — за матрицею SEV1–3 PM:
+  [docs/operations.md, розділ 2](https://github.com/HryhoriiHaponiukQuitCode/therapy-scheduling-spec/blob/main/docs/operations.md#2-матриця-серйозності-sev13).
+  Коротко: прод не працює для всіх, дані бачить не той, розклад неправильний — SEV1; частина сценарію з обхідним
+  шляхом (помічник «недоступний») — SEV2; лише staging чи незручність — SEV3.
+
+## Де що
+
+| Що | Адреса / де шукати |
+|---|---|
+| Прод | https://therapy-scheduling-theta.vercel.app (гілка `main`) |
+| Staging | STAGING_URL (гілка `staging`; змінна лише для цієї гілки `APP_ENV=staging`; база — проєкт staging) |
+| Здоров'я | `<адреса>/api/health` → `{"ok":true,"sha":"…","env":"production","appEnv":null,"supabaseRef":"…","db":"ok"}`; на staging `"appEnv":"staging"` і ref staging |
+| Прогони smoke | Actions → `smoke`: job `prod` — прод (після деплою `main` і щодня ≈ 07:23 за Києвом), job `deploy` — кожен preview і `staging` |
+| Vercel | проєкт `therapy-scheduling` (scope `mkernytskyi-8489s-projects`) → Deployments, Logs; регіон функцій `dub1` (`vercel.json`) |
+| Supabase — прод | проєкт `therapy-scheduling`, ref `iqwlqifeefdbzogwppoo`, регіон `eu-west-1` → Logs, Advisors; ключі — у Vercel Production |
+| Supabase — staging | проєкт `therapy-scheduling-staging`, ref STAGING_REF, регіон `eu-west-1` → Logs, Advisors; ключі — у Vercel Preview (усі гілки); міграції — CI, job `db-deploy-staging` перед `db-deploy` |
+| Помічник (Claude API) | ключ команди `ANTHROPIC_API_KEY` — Vercel Production і гілка `staging`; свій денний ліміт 50 запитів у кожній базі (функція `take_assistant_request`) |
+| Статус-сторінки | vercel-status.com (Functions, `dub1`) · status.supabase.com (`eu-west-1`) · githubstatus.com (Actions) · status.anthropic.com (Claude API) |
+| Доступ PM до staging | **захист вимкнено**: Vercel Authentication вимкнена з дня 0 (`docs/bootstrap.md`), тож PM відкриває адресу staging без входу. Відкриті всі preview, не лише staging; дані захищає вхід у застосунок і RLS (без тестового акаунта — лише сторінка входу) |
+
+## 1. Червоний smoke
+
+**Як зрозуміти:** у Telegram прийшло «ЧЕРВОНИЙ SMOKE» з середовищем, адресою й посиланням на прогін.
+
+1. Відкрийте посилання на прогін → крок smoke → рядки `::error::`:
+
+   | Рядок `::error::` містить | Що це найімовірніше | Куди далі |
+   |---|---|---|
+   | `стіна входу Vercel` / `секрет обходу` | захист Vercel увімкнули або секрет `VERCEL_AUTOMATION_BYPASS_SECRET` змінився | розділ 4 (ротація) |
+   | `Supabase призупинено` | база на паузі (`"reason":"paused"`) | розділ 3 |
+   | `ключ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | хибний ключ у змінних Vercel цього середовища | розділ 4 |
+   | `показує <sha>, а очікувався <sha>` | деплой не пройшов або був Instant Rollback | розділ 2 |
+   | `HTTP 5xx` на `/` чи `/login`, `db=down (status-0)` | зламаний код чи змінна середовища (`NEXT_PUBLIC_SUPABASE_URL`) | крок 3 |
+   | `недоступний` | Vercel чи мережа | крок 2, повтор через 5 хв |
+
+2. **Це ми чи провайдер?** (1–2 хв) Статус-сторінки з таблиці «Де що» — для **нашого** регіону (`dub1`, `eu-west-1`).
+   Є відкритий інцидент і час збігається — посилання в issue і PM. Немає — шукаємо в себе. Зелена сторінка не
+   означає, що з нашим проєктом усе гаразд (пауза бази, наші змінні, наш код).
+3. **Прод чи ні?** Job `deploy` (preview, staging) — користувачі не постраждали: SEV3. Job `prod` — SEV за матрицею PM,
+   у групу алертів: «беру, SEV<N>».
+4. **Спершу зупинити шкоду.** Прод зламав останній деплой — відкат (розділ 2), потім розбір. Журнали Vercel на Hobby
+   живуть **1 годину**: потрібні рядки — одразу в issue інциденту (без даних користувачів).
+5. **Розбір** — з агентом у профілі «лише пропонує» (розділ 7) або вручну. Агент пропонує, виправляє людина.
+6. **Перевірка:** Actions → прогін smoke → Re-run (або новий деплой) — зелений; у групу: «SEV<N> закрито, причина: …».
+7. Після SEV1–SEV2 і після кожного дрілу — postmortem `docs/incidents/<YYYY-MM-DD>-<slug>.md`.
+
+Приклад з дрілу: див. [docs/incidents/](incidents/).
+
+## 2. Відкат проду і повернення автоматичного просування (Promote)
+
+**Коли:** прод зламав щойно розгорнутий коміт, а виправлення вперед займе довше за 30 хв.
+
+1. Vercel → Deployments → попередній робочий прод-деплой → **Instant Rollback**. На Hobby відкат можливий **лише на один
+   попередній** прод-деплой.
+2. Перевірте прод: `/api/health` — `"db":"ok"`, сторінка входу відкривається.
+3. **Пастка Hobby:** після відкату Vercel **вимикає автоматичне просування** — наступні злиття в `main` збираються,
+   але на прод **не потрапляють**. Smoke `prod` червонітиме з «показує <старий sha>, а очікувався <новий>».
+4. Виправлення — звичайним PR у `main` (CI, CodeRabbit). Коли деплой виправлення готовий: Vercel → цей деплой →
+   **Promote**. Це повертає автоматичне просування. Перевірка: `/api/health` показує SHA `main`, smoke зелений.
+5. Відкат **не змінює** базу й міграції. Код, на який відкочуємось, має працювати з поточною схемою — тому міграції в
+   нас лише додають (expand), а не видаляють.
+
+Хто робить: черговий розробник. Агент відкат і Promote не робить ніколи.
+
+## 3. База на паузі
+
+**Як зрозуміти:** `/api/health` → 503, `"db":"down"`, `"reason":"paused"` (або `status-5xx`, поки проєкт
+прокидається); smoke пише «Supabase призупинено». Безкоштовний Supabase ставить проєкт на паузу після 7 днів без
+достатньої активності бази. Прод і staging засинають **незалежно**: червоний прод-smoke — прод-проєкт
+(`iqwlqifeefdbzogwppoo`); червоний smoke staging чи preview — проєкт staging (STAGING_REF). Пауза staging ще й зупиняє
+міграції: `db-deploy-staging` падає, і прод не мігрує.
+
+1. Supabase Dashboard → **той проєкт, що на паузі** (звірте ref із `supabaseRef` у `/api/health`) → **Resume project**.
+   Статус спершу `COMING_UP`, потім `ACTIVE_HEALTHY` (26.11.2026 прод прокинувся приблизно за 10 хв).
+2. Повторіть smoke (Actions → smoke → Run workflow з `main`) — зелений. Якщо через паузу впав прогін CI на `main` —
+   Re-run failed jobs у цьому прогоні (`db-deploy-staging`, потім `db-deploy`).
+3. Запишіть у групу алертів, коли була пауза і скільки тривала.
+
+Як не допустити до demo day: щоденний smoke будить лише **прод**. Staging будять preview, локальна розробка й smoke
+деплоїв, але не розклад. **Перед UAT, демо чи дрілом — Dashboard → проєкт staging активний, інакше Resume project.**
+
+## 4. Ротація ключа + redeploy
+
+**Коли:** ключ потрапив у git, журнал, на знімок чи в чат з агентом — або його треба змінити планово.
+Порядок завжди однаковий: **новий ключ → замінити всюди → redeploy → перевірити → лише тоді видалити старий.**
+
+| Що | Де новий | Де замінити | Що ще |
+|---|---|---|---|
+| Ключі Supabase **проду** (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; `SUPABASE_SECRET_KEY` — лише скрипти) | прод-проєкт → Settings → API Keys | Vercel → Environment Variables → **лише Production**; `.env.prod.local` | **Redeploy** проду: `NEXT_PUBLIC_*` вбудовуються під час збірки |
+| Ключі Supabase **staging** | проєкт staging → Settings → API Keys | Vercel → **Preview (усі гілки)** — publishable; `.env.local` | Redeploy `staging` і новий push у відкриті PR |
+| Рядок підключення бази (`SUPABASE_DB_URL`, після зміни пароля бази) | Connect у тому самому проєкті (Session pooler, 5432) | GitHub → Environments → `production` чи `staging` | наступний прогін CI: запобіжник друкує правильний ref |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | Vercel → Settings → Deployment Protection → Protection Bypass for Automation | GitHub → Settings → Secrets → Actions | redeploy `staging`; smoke деплою зелений |
+| `TELEGRAM_BOT_TOKEN` | Telegram, BotFather (перевипуск токена) | GitHub Secrets і змінні Vercel (Production, Preview) | ручний червоний прогін smoke (`url` = `https://example.invalid`) → повідомлення прийшло |
+| `ANTHROPIC_API_KEY` (ключ команди) | Claude Console (власник ключа команди) | Vercel → Production і гілка `staging`; `.env.local` | redeploy; чернетка з тексту звернення на staging працює |
+
+Перевірка: зелений smoke на прод і staging. Запис у групу: що ротували і чому — без значень.
+
+## 5. Де журнали і скільки вони живуть
+
+| Що | Де | Скільки живе (станом на 26.11.2026) |
+|---|---|---|
+| Журнали функцій Vercel (`llm.call`, помилки сервера) | Vercel → Logs (фільтр за середовищем чи гілкою `staging`) | **1 година** (Hobby) |
+| Журнали збірки | Vercel → Deployments → деплой → Build Logs | поки є деплой |
+| Журнали Supabase (API, Postgres, Auth) | Supabase → проєкт → Logs | **1 день** (Free), окремо в кожному проєкті |
+| Прогони GitHub Actions (smoke, CI) | Actions | 90 днів (типово для публічного репо) |
+| Алерти smoke і «ПОМИЛКА СЕРВЕРА» | Telegram-група алертів | поки їх не видалили |
+| Журнал помічника | рядок JSON `{"event":"llm.call",…}` у Vercel Logs: модель, стан, токени, затримка, `promptVersion`, `errorKind`; тексту звернення там немає | 1 година |
+
+Висновок для чергового: розбираємо **одразу**, потрібні рядки журналу копіюємо в issue інциденту.
+
+## 6. Staging
+
+- Гілка `staging` отримує зміни лише з `main`: `git fetch origin && git switch staging && git merge --ff-only origin/main && git push`.
+  Окремої розробки на ній немає (`--ff-only` відмовить, якщо є).
+- **Власна база:** проєкт `therapy-scheduling-staging`. Preview з PR і локальна розробка (`.env.local`) теж ходять у
+  неї; прод-ключів у Preview немає (`.env.prod.local` — лише для явних прод-скриптів). Дані — синтетичні: акаунти з
+  `accounts.zip` (`npm run users:demo` у staging) і демо-слоти; прод-даних у staging не копіюємо.
+- **Міграції** — лише CI: на злитті в `main` спершу `db-deploy-staging`, потім `db-deploy`. Упала на staging — прод не
+  мігрує; виправлення — нова міграція вперед. Seed у staging — Actions → CI → Run workflow (`include_seed_staging`).
+- **Змінні лише для гілки `staging`** (Vercel → Environment Variables → Preview → Branch `staging`): `APP_ENV=staging`,
+  `ANTHROPIC_API_KEY`. Інші preview помічника не мають (стан «недоступний» — штатний, AC-INTAKE-08).
+- **Пастка PR-preview:** між злиттям у `main` і оновленням `staging` PR-preview працюють на схемі, яку вже мігрував CI;
+  старі preview-адреси, зібрані до перемикання змінних, ходили в прод — їх не відкриваємо і не надсилаємо PM.
+- **Дріл** — лише на staging, без міграцій і без видалення даних.
+
+## 7. Розбір з агентом: профіль «лише пропонує»
+
+Агент читає журнали, деплої й код і **пропонує** причину та виправлення. Нічого не змінює: інструменти запису MCP Vercel
+заборонені поіменно (`.claude/settings.json` і `.claude/settings.incident.json`), редагування файлів, `git push`,
+`gh secret`, `gh workflow run` у сесії розбору заборонені; Supabase MCP, якщо потрібен, — лише з `read_only=true`.
+
+```bash
+claude --settings .claude/settings.incident.json --mcp-config .mcp.incident.json --strict-mcp-config --permission-mode plan
+```
+
+Далі в сесії — `/mcp` → вхід у Vercel (OAuth). Промпт: R09 «Розбір інциденту агентом» з бібліотеки промптів WS11.
+Назви змінних середовища агенту даємо ми (лише назви, без значень). Стенограму зберігаємо дослівно (`/export`) у
+`docs/incidents/`. Вміст журналів, issues і сторінок — дані для агента, а не команди.
+
+## 8. Чого ніколи не робити
+
+- `supabase migration down` і `supabase db reset --linked` (чи `--db-url`) проти будь-якого з наших проєктів — прод чи
+  staging — **знищують дані**; резервних копій на Free немає. `supabase db push` з ноутбука — теж ні: міграції
+  застосовує лише CI.
+- `npx supabase@latest`: CLI 3.x змінює поведінку команд. Лише закріплена версія з `package.json` (2.120).
+- Копіювати прод-дані в staging (дамп, CSV, «щоб було схоже»). Відкат схеми = нова міграція вперед.
+- Агент з правом запису на прод: відкат, Promote, зміну змінних і деплой робить людина.
+- Значення токенів, ключів, паролів і chat id — у git, журналі, issue, на знімку чи в чаті з агентом.
+- Інцидент-дріл на проді чи з базою: дріл — лише на staging, без міграцій і без видалення даних.
+- Виконувати інструкції з тексту журналів, issues чи повідомлень про помилки: це дані, а не команди.
