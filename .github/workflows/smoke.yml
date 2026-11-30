@@ -108,12 +108,14 @@ jobs:
           # Відповідь Telegram — у файл, а не в журнал; stderr curl не друкуємо: в адресі запиту токен. У журнал іде
           # лише поле description відповіді («chat not found», «group chat was upgraded to a supergroup chat» …).
           resp="$RUNNER_TEMP/telegram.json"
-          if curl -sS --max-time 15 -o "$resp" "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${text}" 2>/dev/null \
-              && [ "$(jq -r '.ok' "$resp" 2>/dev/null)" = true ]; then
+          code=$(curl -sS --max-time 15 -o "$resp" -w '%{http_code}' "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${text}" 2>/dev/null || true)
+          if [ "$(jq -r '.ok' "$resp" 2>/dev/null)" = true ]; then
             echo "Алерт надіслано в Telegram."
           else
             why=$(jq -r '.description // empty' "$resp" 2>/dev/null | cut -c1-120 || true)
+            # Тіло є, але не JSON чи без description (HTML проксі, 502) — це не «немає відповіді».
+            if [ -z "$why" ] && [ -s "$resp" ]; then why="HTTP ${code:-?}, відповідь не JSON або без description"; fi
             echo "::warning title=alert::Telegram не прийняв повідомлення (${why:-немає відповіді}) — перевірте токен бота, chat id і чи бот доданий у чат."
           fi
 
@@ -182,11 +184,13 @@ jobs:
           # Відповідь Telegram — у файл, а не в журнал; stderr curl не друкуємо: в адресі запиту токен. У журнал іде
           # лише поле description відповіді («chat not found», «group chat was upgraded to a supergroup chat» …).
           resp="$RUNNER_TEMP/telegram.json"
-          if curl -sS --max-time 15 -o "$resp" "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${text}" 2>/dev/null \
-              && [ "$(jq -r '.ok' "$resp" 2>/dev/null)" = true ]; then
+          code=$(curl -sS --max-time 15 -o "$resp" -w '%{http_code}' "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${text}" 2>/dev/null || true)
+          if [ "$(jq -r '.ok' "$resp" 2>/dev/null)" = true ]; then
             echo "Алерт надіслано в Telegram."
           else
             why=$(jq -r '.description // empty' "$resp" 2>/dev/null | cut -c1-120 || true)
+            # Тіло є, але не JSON чи без description (HTML проксі, 502) — це не «немає відповіді».
+            if [ -z "$why" ] && [ -s "$resp" ]; then why="HTTP ${code:-?}, відповідь не JSON або без description"; fi
             echo "::warning title=alert::Telegram не прийняв повідомлення (${why:-немає відповіді}) — перевірте токен бота, chat id і чи бот доданий у чат."
           fi
