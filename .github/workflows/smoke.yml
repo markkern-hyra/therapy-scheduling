@@ -105,11 +105,18 @@ jobs:
           host=$(printf '%s' "$ALERT_URL" | sed -E 's#^[A-Za-z]+://##; s#/.*$##')
           text=$(printf 'ЧЕРВОНИЙ SMOKE\nРепо: %s\nWorkflow: %s, job: %s\nСередовище: %s\nАдреса: %s\nКоміт: %s\nПрогін: %s' \
             "$GITHUB_REPOSITORY" "$ALERT_WORKFLOW" "$ALERT_JOB" "$ALERT_ENV" "${host:-не задано}" "${ALERT_SHA:0:7}" "$RUN_URL")
-          if curl -sS --fail --max-time 15 -o /dev/null "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${text}" 2>/dev/null; then
+          # Відповідь Telegram — у файл, а не в журнал; stderr curl не друкуємо: в адресі запиту токен. У журнал іде
+          # лише поле description відповіді («chat not found», «group chat was upgraded to a supergroup chat» …).
+          resp="$RUNNER_TEMP/telegram.json"
+          code=$(curl -sS --max-time 15 -o "$resp" -w '%{http_code}' "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${text}" 2>/dev/null || true)
+          if [ "$(jq -r '.ok' "$resp" 2>/dev/null)" = true ]; then
             echo "Алерт надіслано в Telegram."
           else
-            echo "::warning title=alert::Telegram не прийняв повідомлення — перевірте токен бота, chat id і чи бот доданий у чат."
+            why=$(jq -r '.description // empty' "$resp" 2>/dev/null | cut -c1-120 || true)
+            # Тіло є, але не JSON чи без description (HTML проксі, 502) — це не «немає відповіді».
+            if [ -z "$why" ] && [ -s "$resp" ]; then why="HTTP ${code:-?}, відповідь не JSON або без description"; fi
+            echo "::warning title=alert::Telegram не прийняв повідомлення (${why:-немає відповіді}) — перевірте токен бота, chat id і чи бот доданий у чат."
           fi
 
   deploy:
@@ -174,9 +181,16 @@ jobs:
           text=$(printf 'ЧЕРВОНИЙ SMOKE\nРепо: %s\nWorkflow: %s, job: %s\nСередовище: %s%s\nАдреса: %s\nКоміт: %s\nПрогін: %s' \
             "$GITHUB_REPOSITORY" "$ALERT_WORKFLOW" "$ALERT_JOB" "$ALERT_ENV" "${ALERT_BRANCH:+ (гілка $ALERT_BRANCH)}" \
             "${host:-не задано}" "${ALERT_SHA:0:7}" "$RUN_URL")
-          if curl -sS --fail --max-time 15 -o /dev/null "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${text}" 2>/dev/null; then
+          # Відповідь Telegram — у файл, а не в журнал; stderr curl не друкуємо: в адресі запиту токен. У журнал іде
+          # лише поле description відповіді («chat not found», «group chat was upgraded to a supergroup chat» …).
+          resp="$RUNNER_TEMP/telegram.json"
+          code=$(curl -sS --max-time 15 -o "$resp" -w '%{http_code}' "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${text}" 2>/dev/null || true)
+          if [ "$(jq -r '.ok' "$resp" 2>/dev/null)" = true ]; then
             echo "Алерт надіслано в Telegram."
           else
-            echo "::warning title=alert::Telegram не прийняв повідомлення — перевірте токен бота, chat id і чи бот доданий у чат."
+            why=$(jq -r '.description // empty' "$resp" 2>/dev/null | cut -c1-120 || true)
+            # Тіло є, але не JSON чи без description (HTML проксі, 502) — це не «немає відповіді».
+            if [ -z "$why" ] && [ -s "$resp" ]; then why="HTTP ${code:-?}, відповідь не JSON або без description"; fi
+            echo "::warning title=alert::Telegram не прийняв повідомлення (${why:-немає відповіді}) — перевірте токен бота, chat id і чи бот доданий у чат."
           fi
