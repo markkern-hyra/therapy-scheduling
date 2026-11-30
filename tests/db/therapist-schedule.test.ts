@@ -85,7 +85,7 @@ describe("розклад терапевта", () => {
 
   // Посилання з імені на картку (UX-аудит M-4): client_id — лише поки картку видно (private.is_own_client). Окремий
   // клієнт: інакше його інші майбутні утримання з therapist1 тримали б картку видимою.
-  it("client_id є для свого клієнта і зникає, коли його єдине утримання «Held» уже почалося, а ім'я лишається", async () => {
+  it("AC-CARD-14: client_id є для свого клієнта і зникає, коли його єдине утримання «Held» уже почалося, а ім'я лишається", async () => {
     const [started] = await t.asService<{ id: string }>(
       `insert into public.clients (kind, full_name, email, birth_date, language)
        values ('adult', 'Client Started', 'clientstarted@example.test', '1991-06-15', 'English') returning id`,

@@ -36,20 +36,23 @@ export function SlotEvent({
         <span className={`font-semibold tabular-nums ${stacked ? "" : "basis-full sm:basis-auto"}`}>{time}</span>
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        {clientName && clientHref ? (
-          // Розтягнуте посилання: ціль — увесь блок слоту (CalendarEvent relative), а не рядок імені 20px заввишки.
-          <Link href={clientHref} className="font-medium break-words underline underline-offset-2 after:absolute after:inset-0 hover:no-underline">
-            {clientName}
-          </Link>
-        ) : clientName ? (
-          <span className="font-medium break-words">{clientName}</span>
-        ) : (
-          status === "free" && <span className="text-muted-foreground">Free</span>
-        )}
+        <SlotClient status={status} clientName={clientName} clientHref={clientHref} />
         {status === "Held" && expiresAt && <HeldUntil expiresAt={expiresAt} />}
       </span>
       {status !== "free" && <StatusBadge status={status} />}
       {children}
     </CalendarEvent>
+  );
+}
+
+// Хто в слоті: ім'я клієнта (з clientHref — посилання на картку), «Free» для вільного, інакше нічого.
+function SlotClient({ status, clientName, clientHref }: { status: SlotStatus; clientName?: string | null; clientHref?: string }) {
+  if (!clientName) return status === "free" ? <span className="text-muted-foreground">Free</span> : null;
+  if (!clientHref) return <span className="font-medium break-words">{clientName}</span>;
+  return (
+    // Розтягнуте посилання: ціль — увесь блок слоту (CalendarEvent relative), а не рядок імені 20px заввишки.
+    <Link href={clientHref} className="font-medium break-words underline underline-offset-2 after:absolute after:inset-0 hover:no-underline">
+      {clientName}
+    </Link>
   );
 }

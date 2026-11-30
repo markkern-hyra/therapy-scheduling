@@ -39,4 +39,10 @@ describe("safeNext: повернення після входу", () => {
       expect(safeNext(raw)).toBe("/");
     }
   });
+
+  it("адреса, яку не розбирає URL («//[» — некоректний хост), — на головну, а не виняток посеред входу", () => {
+    for (const raw of ["//[", "//[::1", "//exa mple.test"]) {
+      expect(safeNext(raw)).toBe("/");
+    }
+  });
 });
