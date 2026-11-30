@@ -77,10 +77,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - name: Змінна PROD_URL задана
+      - name: Змінні PROD_URL і SUPABASE_PROD_REF задані
         run: |
           if [ -z "$PROD_URL" ]; then
             echo "::error title=smoke::Немає змінної репо PROD_URL — Settings → Secrets and variables → Actions → Variables → PROD_URL = https://<проєкт>.vercel.app"
+            exit 1
+          fi
+          # Без ref smoke.mjs мовчки пропустив би перевірку бази деплою — саме те, що вона має ловити.
+          if [ -z "$EXPECT_SUPABASE_REF" ]; then
+            echo "::error title=smoke::Немає змінної репо SUPABASE_PROD_REF — без неї smoke не перевіряє, у яку базу ходить прод"
             exit 1
           fi
       - name: Прод = main, сторінка входу відкривається, база відповідає
@@ -153,6 +158,11 @@ jobs:
         run: |
           if [ -z "$DEPLOY_URL" ]; then
             echo "::error title=smoke::Немає адреси деплою (client_payload.url чи поле url ручного запуску)"
+            exit 1
+          fi
+          # Без ref smoke.mjs мовчки пропустив би перевірку бази деплою — саме те, що вона має ловити.
+          if [ -z "$EXPECT_SUPABASE_REF" ]; then
+            echo "::error title=smoke::Немає змінної репо SUPABASE_STAGING_REF — без неї smoke не перевіряє, у яку базу ходить preview чи staging"
             exit 1
           fi
           if [ "$HAS_BYPASS" != "true" ]; then
