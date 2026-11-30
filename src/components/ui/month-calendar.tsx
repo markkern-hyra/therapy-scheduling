@@ -83,13 +83,14 @@ export function MonthCalendar({
                 const isSelected = day === selected;
                 const isMarked = marked.has(day);
                 // Як у Calendly: день, у якому є що обрати, — тоноване коло й жирне число; обраний — суцільне коло primary.
+                // Дні сусідніх місяців — завжди приглушені, навіть із вільним слотом: інакше 1 січня читається як грудневий день.
                 const tone = isSelected
                   ? "bg-primary font-semibold text-primary-foreground"
-                  : isMarked
-                    ? "bg-primary-soft font-semibold text-primary hover:bg-primary hover:text-primary-foreground"
-                    : day.startsWith(month)
-                      ? "text-card-foreground hover:bg-muted"
-                      : "text-muted-foreground hover:bg-muted";
+                  : !day.startsWith(month)
+                    ? "text-muted-foreground hover:bg-muted"
+                    : isMarked
+                      ? "bg-primary-soft font-semibold text-primary hover:bg-primary hover:text-primary-foreground"
+                      : "text-card-foreground hover:bg-muted";
                 const ring = day === today && !isSelected ? "ring-1 ring-inset ring-primary" : "";
                 return (
                   <td key={day} className="py-1">
@@ -97,7 +98,7 @@ export function MonthCalendar({
                       href={href(day)}
                       aria-current={isSelected ? "page" : undefined}
                       aria-label={[Number(day.slice(8)), day, isMarked && markLabel, day === today && "today"].filter(Boolean).join(", ")}
-                      className={`mx-auto grid size-10 place-items-center rounded-full tabular-nums sm:size-12 ${tone} ${ring}`}
+                      className={`mx-auto grid aspect-square w-full max-w-10 place-items-center rounded-full tabular-nums sm:max-w-12 ${tone} ${ring}`}
                     >
                       {Number(day.slice(8))}
                     </Link>

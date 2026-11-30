@@ -26,7 +26,7 @@ const LINKS: Record<Role, Section[]> = {
 export function AppNav({ role, name }: { role: Role | null; name?: string | null }) {
   return (
     <header className="border-b border-border bg-card">
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
+      <div className="mx-auto flex w-full max-w-page flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
         <Link href="/" className="flex items-center gap-2 text-base font-semibold whitespace-nowrap">
           <BrandMark />
           {PRODUCT.name}

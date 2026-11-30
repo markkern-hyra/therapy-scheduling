@@ -31,7 +31,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   return (
     <>
       <AppNav role={role} name={name} />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-8">
+      <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-6 py-8">
         <PageHeader title="Home" description="Choose where to start." />
         <ErrorMessage code={error} />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-4">

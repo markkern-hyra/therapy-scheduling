@@ -29,7 +29,7 @@ export default async function ClientsPage() {
   return (
     <>
       <AppNav role={role} name={name} />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-8">
+      <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-6 py-8">
         <PageHeader
           title="Clients"
           titleId="clients-title"

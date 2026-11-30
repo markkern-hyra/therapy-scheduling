@@ -104,7 +104,7 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
           </Button>
         </form>
       </Toolbar>
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-8">
+      <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-6 py-8">
         <PageHeader title="Slots" description="A therapist's day: free, held and confirmed slots." />
         <ErrorMessage code={params.error} />
 
@@ -144,8 +144,9 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
                 return (
                   <li key={slot.id}>
                     {canHold && slot.id !== selectedSlot ? (
-                      // Як кнопка часу в Calendly: обрати вільний час — і лише в ньому з'являються клієнт і «Hold».
-                      <CalendarEventLink href={slotsHref(therapist.id, day, clientQuery, slot.id)} scroll={false}>
+                      // Як кнопка часу в Calendly: обрати вільний час — і лише в ньому з'являються клієнт і «Hold». replace — вибір
+                      // часу не додає запис в історію: «Назад» веде зі сторінки, а не по обраних часах.
+                      <CalendarEventLink href={slotsHref(therapist.id, day, clientQuery, slot.id)} scroll={false} replace>
                         <span className="tabular-nums">{time}</span>{" "}
                         <span className="font-normal text-muted-foreground">Free</span>
                       </CalendarEventLink>
