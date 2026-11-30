@@ -17,7 +17,7 @@
 Для гілки `staging` у Vercel додали змінну `NEXT_PUBLIC_SUPABASE_URL` з хибною адресою бази: `.com` замість `.co`.
 Новий деплой staging зібрався успішно, але не міг з'єднатися з базою. Smoke цього деплою почервонів і через 18 с після
 готовності деплою надіслав алерт у Telegram. Розбір агентом у профілі «лише пропонує» назвав причину. Черговий прибрав
-змінну й перезібрав staging. Від деплою зі зламаною змінною до зеленого smoke минуло ≈ 20 хв.
+змінну й перезібрав staging. Від готовності деплою зі зламаною змінною до зеленого smoke минуло ≈ 20 хв.
 
 ## Вплив (мовою користувача)
 
@@ -35,7 +35,7 @@
 |---|---|---|
 | 14:26 | `staging` підтягнуто до `main` (`141da6a`, PR #65) | `git push origin main:staging` |
 | 14:32:09 | Останній зелений smoke staging: `supabaseRef` = ref staging, `db` = `ok`. Це норма для порівняння | [run 46440035485](https://github.com/markkern-hyra/therapy-scheduling/actions/runs/46440035485) |
-| ≈ 14:44 | **Зміна, що зламала:** змінна `NEXT_PUBLIC_SUPABASE_URL` для Preview, гілка `staging` (перекриває загальну змінну Preview), з хибним доменом. Vercel час збереження змінної не журналює; верхня межа — 14:45:08, коли почався деплой | Vercel → Environment Variables (значення не наводимо); статус Vercel `pending` о 14:45:08 ([run 46442446011](https://github.com/markkern-hyra/therapy-scheduling/actions/runs/46442446011)) |
+| між 14:32:09 і 14:45:08 (точно невідомо) | **Зміна, що зламала:** змінна `NEXT_PUBLIC_SUPABASE_URL` для Preview, гілка `staging` (перекриває загальну змінну Preview), з хибним доменом. Vercel час збереження змінної не журналює: нижня межа — останній зелений smoke (14:32:09), верхня — старт деплою зі зміненою змінною (14:45:08) | Vercel → Environment Variables (значення не наводимо); статус Vercel `pending` о 14:45:08 ([run 46442446011](https://github.com/markkern-hyra/therapy-scheduling/actions/runs/46442446011)) |
 | 14:45:08 | Почався новий деплой staging на тому самому коміті `141da6a` (Create Deployment) | статус Vercel на коміті `141da6a` |
 | 14:46:55 | Деплой `therapy-scheduling-2k5gar9x2-…` готовий | статус Vercel `success` ([run 46442785086](https://github.com/markkern-hyra/therapy-scheduling/actions/runs/46442785086)) |
 | 14:46:58 | Подія Vercel `vercel.deployment.success` → smoke job `deploy` для гілки `staging` | [run 46442794637](https://github.com/markkern-hyra/therapy-scheduling/actions/runs/46442794637) |
@@ -50,8 +50,10 @@
 ## Виявлення
 
 - **Сигнал:** червоний smoke job `deploy` на подію Vercel `vercel.deployment.success` і алерт у Telegram (`if: failure()`).
-- **Час до виявлення:** від готовності зламаного деплою (14:46:55) до алерту (14:47:13) — **18 с**. Від зміни змінної
-  (≈ 14:44) — **≈ 3 хв**: стільки триває збірка, бо `NEXT_PUBLIC_*` вбудовуються лише під час неї.
+- **Час до виявлення:** від готовності зламаного деплою (14:46:55) до алерту (14:47:13) — **18 с** (підтверджено
+  подіями GitHub). Від зміни змінної — **невідомо**: Vercel час збереження змінної не журналює, відомі лише межі
+  (14:32:09–14:45:08). Сама зміна на користувачів не впливає, доки не зібрано новий деплой: `NEXT_PUBLIC_*`
+  вбудовуються лише під час збірки, тож зламаний стан почався з готовністю деплою о 14:46:55.
 - **Час до відновлення:** від алерту (14:47:13) до зеленого smoke (15:07:24) — **≈ 20 хв**. З них ≈ 13 хв — розбір
   агентом і експорт стенограми, яких вимагає дріл. Саме виправлення зайняло ≈ 2 хв.
 - **Без сигналу** ми б нічого не помітили до скарги людини: деплой у Vercel був «Ready», а сторінка входу
@@ -87,7 +89,7 @@
 - **Зупинили шкоду:** видалили змінну `NEXT_PUBLIC_SUPABASE_URL` для гілки `staging` (лишилася загальна змінна Preview)
   і зробили новий деплой staging. Це варіант A зі стенограми. Варіант B агента («Instant Rollback») для preview не
   підходить: Instant Rollback у Vercel — лише для проду.
-- **Виправили причину:** smoke тепер звіряє, у яку базу ходить деплой (дія 1 нижче).
+- **Виправили причину:** smoke тепер звіряє, у яку базу ходить деплой (дія 1 нижче, [#69](https://github.com/markkern-hyra/therapy-scheduling/pull/69)).
 
 ## Що спрацювало, що ні, де пощастило
 
@@ -102,7 +104,7 @@
     читав, хоча промпт просив;
   - підказка smoke була розмита: «Supabase недоступний чи NEXT_PUBLIC_SUPABASE_URL у Vercel не той?» — питання, а не
     відповідь, хоча `/api/health` уже показував `supabaseRef: null`;
-  - Vercel не журналює, коли змінили змінну, тож час поломки відомий лише з точністю до хвилини.
+  - Vercel не журналює, коли змінили змінну, тож час зміни відомий лише в межах 14:32:09–14:45:08.
 - **Пощастило:** це staging. І змінна вела в нікуди. Якби вона вела в **прод-базу** з правильним ключем, `db` був
   би `ok`, і smoke лишився б зеленим, а staging писав би в прод-дані. Цю прогалину закриває дія 1.
 
@@ -110,7 +112,7 @@
 
 | Дія | Власник | Перевірка, якою вона стала | Посилання |
 |---|---|---|---|
-| 1. Smoke звіряє `supabaseRef` деплою з очікуваним ref середовища (preview і staging — `SUPABASE_STAGING_REF`, прод — `SUPABASE_PROD_REF`) і прямо називає `NEXT_PUBLIC_SUPABASE_URL`: «supabaseRef порожній — …не адреса проєкту Supabase» чи «деплой ходить у базу <ref>, а очікувалась <ref>» | черговий розробник | `scripts/smoke.mjs` (`EXPECT_SUPABASE_REF`), обидва jobs `.github/workflows/smoke.yml`; тест `tests/scripts/smoke.test.ts` (зокрема «staging на прод-базі» — червоний). Перевірено на живому зламаному деплої дрілу | PR «smoke: деплой ходить у свою базу» (гілка `task/smoke-db-ref`) |
+| 1. Smoke звіряє `supabaseRef` деплою з очікуваним ref середовища (preview і staging — `SUPABASE_STAGING_REF`, прод — `SUPABASE_PROD_REF`) і прямо називає `NEXT_PUBLIC_SUPABASE_URL`: «supabaseRef порожній — …не адреса проєкту Supabase» чи «деплой ходить у базу <ref>, а очікувалась <ref>» | черговий розробник | `scripts/smoke.mjs` (`EXPECT_SUPABASE_REF`), обидва jobs `.github/workflows/smoke.yml`; тест `tests/scripts/smoke.test.ts` (зокрема «staging на прод-базі» — червоний). Перевірено на живому зламаному деплої дрілу | [#69](https://github.com/markkern-hyra/therapy-scheduling/pull/69), злито `2e8a52f`; перший прод-smoke з перевіркою — [run 46453995512](https://github.com/markkern-hyra/therapy-scheduling/actions/runs/46453995512) (зелений, `EXPECT_SUPABASE_REF` = прод-ref) |
 | 2. Перед розбором — доступ MCP Vercel до команди: `/mcp` → vercel з потрібним scope або адреса з `vercel mcp --project` | черговий розробник | `docs/runbook.md`, розділ 7 | цей PR |
 | 3. Розділ runbook «Червоний smoke о 2-й ночі» — рядок таблиці для `supabaseRef порожній / інший ref`: куди дивитися (змінні гілки в Vercel) | черговий розробник | `docs/runbook.md`, розділ 1 | цей PR |
 

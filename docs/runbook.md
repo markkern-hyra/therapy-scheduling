@@ -44,7 +44,10 @@
 
 **Як зрозуміти:** у Telegram прийшло «ЧЕРВОНИЙ SMOKE» з середовищем, адресою й посиланням на прогін. Уночі дивимось
 лише на одне: **це прод?** (рядок «Середовище: production» / job `prod`). Прод — кроки 1–4 зараз, SEV за матрицею PM.
-Staging чи preview (job `deploy`) — користувачі не постраждали (SEV3): записати час алерту в групу й розібрати
+Staging чи preview (job `deploy`) — **спершу звірте базу**: рядок алерту чи `/api/health` цього деплою, поле
+`supabaseRef`. Якщо smoke пише «деплой ходить у базу `iqwlqifeefdbzogwppoo`» (прод), staging чи preview пише в
+прод-дані: це вплив на прод, діємо зараз (рядок таблиці нижче), SEV за матрицею PM. Якщо `supabaseRef` — ref staging
+чи порожній, користувачі проду не постраждали (SEV3): записати час алерту в групу й розібрати
 вранці, протягом робочого дня. Журнали Vercel живуть 1 год, але для SEV3 вистачає журналу smoke-прогону (90 днів).
 
 1. Відкрийте посилання на прогін → крок smoke → рядки `::error::`:
@@ -99,7 +102,8 @@ Staging чи preview (job `deploy`) — користувачі не постра
 
 1. Supabase Dashboard → **той проєкт, що на паузі** (звірте ref із `supabaseRef` у `/api/health`) → **Resume project**.
    Статус спершу `COMING_UP`, потім `ACTIVE_HEALTHY` (26.11.2026 прод прокинувся приблизно за 10 хв).
-2. Повторіть smoke (Actions → smoke → Run workflow з `main`) — зелений. Якщо через паузу впав прогін CI на `main` —
+2. Повторіть smoke (Actions → smoke → Run workflow з `main`) — зелений. Без поля `url` перевіряється лише прод (job
+   `prod`); якщо прокидався staging — у полі `url` вкажіть адресу staging з таблиці «Де що» (job `deploy`). Якщо через паузу впав прогін CI на `main` —
    Re-run failed jobs у цьому прогоні (`db-deploy-staging`, потім `db-deploy`).
 3. Запишіть у групу алертів, коли була пауза і скільки тривала.
 
@@ -212,7 +216,11 @@ Supabase, а не поверх живих даних, за інструкціє�
    session_replication_role = replica` перед даними). **Пастка:** `schema.sql` створює `clients_intake_check` до
    даних, і `COPY` карток зрізу 1 без дати народження впаде. Як у тренуванні: зняти `not valid`-перевірки `public`
    перед `data.sql` і повернути їх після (SQL — у кроці «Відновити дані» в `backup.yml`).
-4. Порівняти кількість рядків із файлом `data.counts` з архіву. Перемкнути змінні Vercel Production на новий проєкт,
+4. Порівняти кількість рядків із файлом `data.counts` з архіву. Перевести на новий проєкт **усе, що знає прод-ref**:
+   GitHub → Environments → `production` → секрет `SUPABASE_DB_URL` = рядок Connect нового проєкту (Session pooler,
+   5432; інакше `backup` копіює стару базу, а `db-deploy` мігрує її); GitHub → змінна репо `SUPABASE_PROD_REF` = ref
+   нового проєкту (на ній тримаються запобіжник `db-deploy` і smoke проду); `SUPABASE_PROJECT_ID` — лише якщо колись
+   увімкнуть режим link (зараз його немає). Потім Actions → `backup` → Run workflow — зелений. Перемкнути змінні Vercel Production на новий проєкт,
    **Redeploy**, `/api/health` → `supabaseRef` нового проєкту, smoke зелений.
 5. Видалити теку з розшифрованим дампом: там e-mail і хеші паролів тестових акаунтів.
 
