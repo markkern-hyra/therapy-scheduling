@@ -116,6 +116,8 @@
 
 ## Додатки
 
+- Знімок групи алертів у Telegram (без токена й chat id): «ПОМИЛКА СЕРВЕРА» з перевірки трекера помилок о 14:08 UTC
+  і «ЧЕРВОНИЙ SMOKE» цього дрілу о 14:47 UTC (16:08 і 16:47 за Києвом) — [docs/img/telegram-errors.png](../img/telegram-errors.png).
 - Червоний smoke ([run 46442794637](https://github.com/markkern-hyra/therapy-scheduling/actions/runs/46442794637)):
   ```
   {"base":"https://therapy-scheduling-2k5gar9x2-mkernytskyi-8489s-projects.vercel.app","target":"deploy","bypass":true,"root":307,"login":200,"health":{"status":503,"ok":false,"sha":"141da6ad30f8dbd3b9a5c317050cbcbdc84550d1","env":"preview","appEnv":"staging","supabaseRef":null,"db":"down","reason":"status-0"}}
