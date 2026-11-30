@@ -19,8 +19,9 @@
 # - Supabase CLI — закріплена 2.x з вашого package-lock.json (у шаблоні 2.120.0); 3.x змінює поведінку команд.
 # - Окрема група concurrency, НЕ supabase-prod: інакше нічна копія в черзі могла б скасувати db-deploy, що чекає.
 # - Якщо на середовищі production увімкнено обов'язкового рецензента, кожен запуск чекатиме схвалення.
-# НЕ ПЕРЕВІРЕНО повністю від початку до кінця на проєкті курсу: перший запуск — вручну, і дивіться журнал.
-# Відновлення рядків схеми auth.* у локальну базу НЕ відрепетирувано — якщо падає, запустіть з scope=public.
+# Перевірено 30.11.2026: scope=public — зелений, кількість рядків збігається (run 46404410312). scope=all у тренуванні
+# падає: у хмарній схемі auth є колонка (auth.custom_oauth_providers.client_auth_method), якої немає в локальній auth
+# закріпленої CLI 2.120 (run 46404989993). Тому типово — public; дані auth у копії є (для відновлення в новий проєкт).
 name: backup
 
 on:
@@ -33,10 +34,10 @@ on:
         type: boolean
         default: true
       scope:
-        description: "Що відновлювати: all (разом з auth.*) або public (лише ваші таблиці)"
+        description: "Що відновлювати: public (ваші таблиці; типово) або all (разом з auth.* — у тренуванні падає, див. шапку)"
         type: choice
-        options: [all, public]
-        default: all
+        options: [public, all]
+        default: public
 
 permissions:
   contents: read
@@ -123,7 +124,7 @@ jobs:
     timeout-minutes: 25
     env:
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-      SCOPE: ${{ inputs.scope || 'all' }}
+      SCOPE: ${{ inputs.scope || 'public' }}
       LOCAL_DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres # стандартна локальна база Supabase CLI
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,7 +151,7 @@ jobs:
             -o "$RUNNER_TEMP/backup.tgz" -d "$f" 2>/dev/null
           tar -xzf "$RUNNER_TEMP/backup.tgz" -C "$RUNNER_TEMP"
           rm -f "$RUNNER_TEMP/backup.tgz"
-      - name: Відновити дані (scope=${{ inputs.scope || 'all' }})
+      - name: Відновити дані (scope=${{ inputs.scope || 'public' }})
         run: |
           set -euo pipefail
           file="$RUNNER_TEMP/backup/data.sql"; [ "$SCOPE" = public ] && file="$RUNNER_TEMP/backup/data-public.sql"
@@ -194,7 +195,7 @@ jobs:
                 names=$(printf '%s' "$first" | grep -oE '(relation|column|constraint) "[a-z0-9_.]+"' | tr '\n' ' ' || true) ;;
             esac
             echo "::error title=restore::Завантаження не вдалося (scope=$SCOPE): $(printf '%s' "$first" | cut -d'"' -f1 | cut -c1-160) ${names}"
-            echo "Якщо scope=all падає на таблицях auth.* — запустіть з scope=public (див. restore-drill.md)."
+            [ "$SCOPE" = all ] && echo "scope=all падає на таблицях auth.*, коли схема auth локальної CLI старша за хмарну (див. шапку) — запустіть з scope=public."
             exit 1
           fi
       - name: Порівняти кількість рядків (копія vs відновлена база)
