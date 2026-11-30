@@ -30,14 +30,14 @@
 | Що | Адреса / де шукати |
 |---|---|
 | Прод | https://therapy-scheduling-theta.vercel.app (гілка `main`) |
-| Staging | STAGING_URL (гілка `staging`; змінна лише для цієї гілки `APP_ENV=staging`; база — проєкт staging) |
+| Staging | https://therapy-scheduling-git-staging-mkernytskyi-8489s-projects.vercel.app (гілка `staging`; змінна лише для цієї гілки `APP_ENV=staging`; база — проєкт staging) |
 | Здоров'я | `<адреса>/api/health` → `{"ok":true,"sha":"…","env":"production","appEnv":null,"supabaseRef":"…","db":"ok"}`; на staging `"appEnv":"staging"` і ref staging |
 | Прогони smoke | Actions → `smoke`: job `prod` — прод (після деплою `main` і щодня ≈ 07:23 за Києвом), job `deploy` — кожен preview і `staging` |
 | Vercel | проєкт `therapy-scheduling` (scope `mkernytskyi-8489s-projects`) → Deployments, Logs; регіон функцій `dub1` (`vercel.json`) |
 | Supabase — прод | проєкт `therapy-scheduling`, ref `iqwlqifeefdbzogwppoo`, регіон `eu-west-1` → Logs, Advisors; ключі — у Vercel Production |
-| Supabase — staging | проєкт `therapy-scheduling-staging`, ref STAGING_REF, регіон `eu-west-1` → Logs, Advisors; ключі — у Vercel Preview (усі гілки); міграції — CI, job `db-deploy-staging` перед `db-deploy` |
+| Supabase — staging | проєкт `therapy-scheduling-staging`, ref `yyhakjsmjhimjhwqzcku`, регіон **`eu-central-1`** (не той, що прод: на staging запити до бази на кілька десятків мс довші) → Logs, Advisors; ключі — у Vercel Preview (усі гілки); міграції — CI, job `db-deploy-staging` перед `db-deploy` |
 | Помічник (Claude API) | ключ команди `ANTHROPIC_API_KEY` — Vercel Production і гілка `staging`; свій денний ліміт 50 запитів у кожній базі (функція `take_assistant_request`) |
-| Статус-сторінки | vercel-status.com (Functions, `dub1`) · status.supabase.com (`eu-west-1`) · githubstatus.com (Actions) · status.anthropic.com (Claude API) |
+| Статус-сторінки | vercel-status.com (Functions, `dub1`) · status.supabase.com (`eu-west-1` прод, `eu-central-1` staging) · githubstatus.com (Actions) · status.anthropic.com (Claude API) |
 | Доступ PM до staging | **захист вимкнено**: Vercel Authentication вимкнена з дня 0 (`docs/bootstrap.md`), тож PM відкриває адресу staging без входу. Відкриті всі preview, не лише staging; дані захищає вхід у застосунок і RLS (без тестового акаунта — лише сторінка входу) |
 
 ## 1. Червоний smoke
@@ -55,7 +55,7 @@
    | `HTTP 5xx` на `/` чи `/login`, `db=down (status-0)` | зламаний код чи змінна середовища (`NEXT_PUBLIC_SUPABASE_URL`) | крок 3 |
    | `недоступний` | Vercel чи мережа | крок 2, повтор через 5 хв |
 
-2. **Це ми чи провайдер?** (1–2 хв) Статус-сторінки з таблиці «Де що» — для **нашого** регіону (`dub1`, `eu-west-1`).
+2. **Це ми чи провайдер?** (1–2 хв) Статус-сторінки з таблиці «Де що» — для **нашого** регіону (`dub1`, `eu-west-1`; для staging — `eu-central-1`).
    Є відкритий інцидент і час збігається — посилання в issue і PM. Немає — шукаємо в себе. Зелена сторінка не
    означає, що з нашим проєктом усе гаразд (пауза бази, наші змінні, наш код).
 3. **Прод чи ні?** Job `deploy` (preview, staging) — користувачі не постраждали: SEV3. Job `prod` — SEV за матрицею PM,
@@ -89,7 +89,7 @@
 **Як зрозуміти:** `/api/health` → 503, `"db":"down"`, `"reason":"paused"` (або `status-5xx`, поки проєкт
 прокидається); smoke пише «Supabase призупинено». Безкоштовний Supabase ставить проєкт на паузу після 7 днів без
 достатньої активності бази. Прод і staging засинають **незалежно**: червоний прод-smoke — прод-проєкт
-(`iqwlqifeefdbzogwppoo`); червоний smoke staging чи preview — проєкт staging (STAGING_REF). Пауза staging ще й зупиняє
+(`iqwlqifeefdbzogwppoo`); червоний smoke staging чи preview — проєкт staging (`yyhakjsmjhimjhwqzcku`). Пауза staging ще й зупиняє
 міграції: `db-deploy-staging` падає, і прод не мігрує.
 
 1. Supabase Dashboard → **той проєкт, що на паузі** (звірте ref із `supabaseRef` у `/api/health`) → **Resume project**.
@@ -138,7 +138,14 @@
   неї; прод-ключів у Preview немає (`.env.prod.local` — лише для явних прод-скриптів). Дані — синтетичні: акаунти з
   `accounts.zip` (`npm run users:demo` у staging) і демо-слоти; прод-даних у staging не копіюємо.
 - **Міграції** — лише CI: на злитті в `main` спершу `db-deploy-staging`, потім `db-deploy`. Упала на staging — прод не
-  мігрує; виправлення — нова міграція вперед. Seed у staging — Actions → CI → Run workflow (`include_seed_staging`).
+  мігрує; виправлення — нова міграція вперед. Seed у staging — Actions → CI → Run workflow (`include_seed_staging`):
+  CLI застосовує `seed.sql` і тоді, коли всі міграції вже накочено (перевірено 30.11.2026, run 46426987823).
+- **Деплой гілки:** Vercel не збирає гілку, створену на коміті, який уже задеплоєно (так було з першим `staging` на
+  SHA проду). Тоді — Vercel → Deployments → Create Deployment → гілка `staging`. Далі кожен `--ff-only` з `main` теж
+  приходить на вже задеплоєний SHA: після оновлення `staging` перевірте `/api/health` (`sha`), за потреби — Create
+  Deployment чи Redeploy.
+- **Змінні `NEXT_PUBLIC_*` у Vercel — тип Config, не Sensitive:** вони й так ідуть у браузер; Sensitive Vercel з таким
+  префіксом не зберігає («Remove the public framework prefix…»).
 - **Змінні лише для гілки `staging`** (Vercel → Environment Variables → Preview → Branch `staging`): `APP_ENV=staging`,
   `ANTHROPIC_API_KEY`. Інші preview помічника не мають (стан «недоступний» — штатний, AC-INTAKE-08).
 - **Пастка PR-preview:** між злиттям у `main` і оновленням `staging` PR-preview працюють на схемі, яку вже мігрував CI;
