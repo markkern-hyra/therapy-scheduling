@@ -109,10 +109,11 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
   `size="sm"`, `NavLink`).
 - Розміри — не відступи, тож кроки вище до них не застосовні: висоти `h-8`/`h-10`, коло аватара й знак продукту
   `size-8`/`size-12`, крапка статусу `size-1.5`, коло іконки `size-10`, вибір клієнта в обраному слоті `sm:w-56`, сітка підписів у рядку клієнта
-  `sm:w-96`, плитки `LinkCard` — від `18rem` (`auto-fit`), ліва колонка `/slots` (фільтр і місяць) — `22rem`, день
-  місяця — коло `size-10`, колонка дня без слотів у тижні — від `6.5rem` (`0.6fr` проти `1fr`).
+  `sm:w-96`, плитки `LinkCard` — від `18rem` (`auto-fit`), день місяця — коло `size-10`
+  (від `sm` — `size-12`), колонка дня без слотів у тижні — від `6.5rem` (`0.6fr` проти `1fr`).
 - Вміст — одна колонка `max-w-5xl` (1024px): списки й розклад дихають, контакт не переноситься. Нова картка від `lg` —
-  дві колонки на всю ширину (`2fr`/`3fr`: звернення й форма); `/slots` від `lg` — `22rem` і день. Вхід від `lg` — дві
+  дві колонки на всю ширину (`2fr`/`3fr`: звернення й форма); `/slots` — смуга `Toolbar` з вибором терапевта на всю ширину
+  екрана під шапкою, нижче від `lg` — місяць `3fr` і стовпчик часу дня `1fr`. Вхід від `lg` — дві
   половини екрана (панель продукту на `primary-soft` і форма `max-w-sm`), вужче — лише форма зі знаком; «доступу ще
   немає» — `max-w-sm` (384px) по центру (`AuthShell`).
 - Радіуси (`@theme`): `rounded-sm` (8px) — кнопки, поля, `Choice`, пункт навігації, знак продукту, `CalendarEvent`,
@@ -123,7 +124,7 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 - Вузький екран (< 640px): розділи шапки — другим рядком; аватар у шапці — з `sm`, ім'я й роль видно з `md`, а вужче —
   лише для зчитувача екрана (`sr-only`); рядок списку переносить частини (підписи полів клієнта — під ім'ям до `lg`); слот
   дня — час над блоком, дія слоту — на всю ширину; тиждень до `lg` — дні стовпчиком без порожніх днів (вужча колонка тижня не
-  вміщує бейдж і дату); на `/slots` у DOM і на телефоні — фільтр, день, місяць; панель входу схована;
+  вміщує бейдж і дату); на `/slots` у DOM і на телефоні — смуга, день, місяць; панель входу схована;
   горизонтальної прокрутки немає.
 
 ## 5. Компоненти й варіанти
@@ -134,7 +135,7 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 | Компонент | Варіанти | Правило |
 |---|---|---|
 | `Button` | `primary`, `secondary`, `ghost`; `size`: `md` (h-10), `sm` (h-8) | `primary` — одна основна дія на екран («Create client», «Sign in»); `secondary` — «Show», «Cancel», дії в рядках («Confirm»); «Hold» — `primary` `sm` в обраному слоті `/slots`: показано лише одну таку дію; `ghost` — тихі дії без рамки («Sign out» у шапці, кроки днями; на `/no-access` «Sign out» — `secondary`, бо це єдина дія картки). Під час надсилання — текст стану («Creating…») і `disabled` |
-| `ButtonLink` (у `button.tsx`) | ті самі, що `Button` | перехід, що виглядає як кнопка: «New client» (`primary`), «Cancel», кроки днями «‹ Mon 26 · Wed 28 ›», «Today», тижнями «Previous week · This week · Next week» (`ghost`, `aria-label` «Previous day, Mon 26» / «Next day, Wed 28»; повна дата — у заголовку дня) |
+| `ButtonLink` (у `button.tsx`) | ті самі, що `Button` | перехід, що виглядає як кнопка: «New client» (`primary`), «Cancel», кроки днями «‹ Mon 26 · Wed 28 ›», «Today» (у заголовку `MonthCalendar`, коли обрано інший день), тижнями «Previous week · This week · Next week» (`ghost`, `aria-label` «Previous day, Mon 26» / «Next day, Wed 28»; повна дата — у заголовку дня) |
 | `Input` + `Label` | — | `Label` обгортає поле (`<Label>Email<Input … /></Label>`) — зв'язок без `htmlFor`; placeholder не замість підпису; обов'язкові поля — `required`; форма картки — `noValidate` (перевіряє сервер, текст помилки — з AC) |
 | `Textarea` | — | багаторядкове поле (текст звернення, зріз 4): вигляд `Input` (`border-input bg-card`, `rounded-sm`, `px-3 py-2`), висота — `rows`; `Label` обгортає поле, підказка під ним — `text-sm text-muted-foreground` через `aria-describedby`; межа довжини — `maxLength` |
 | `FieldError` | — | помилка одного поля форми: під полем, `text-sm text-destructive`, `role="alert"`, текст дослівно з AC; без тексту нічого не показує. Загальні відмови — `Alert` над формою |
@@ -143,9 +144,10 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 | `Card` | `title` | поверхня розділу: `card`, рамка, `shadow-card`, `p-6`; заголовок — `h2` |
 | `List` + `ListItem` | — | список рядків на поверхні з роздільниками — клієнти, утримання; `role="list"` (Safari прибирає семантику списку без `list-style`), `aria-labelledby` на заголовок, що його називає; рядок переносить частини на вузькому екрані |
 | `CalendarEvent` + `CalendarEventLink` | `status`: `free`, `held`, `confirmed`, `past`, `selected`; `layout`: `row`, `stack` | слот у календарі дня й тижня: вільний — пунктирна рамка `border` на `card`, «Held» / «Confirmed» — тло `status-held` / `status-confirmed`, «Past» — `muted`, `selected` — обраний вільний час: рамка `primary` на `primary-soft` і дія поруч; текст `foreground`, статус завжди ще й словом (`StatusBadge` чи «Free»); `stack` — частини одна під одною (колонка тижня). `CalendarEventLink` — вільний час, який можна обрати (як кнопка часу в Calendly): рамка й текст `primary`, наведення — `primary-soft` |
-| `MonthCalendar` | — | вибір дня (`/slots`, як у Calendly): `<table>` тижнів пн–нд з `aria-labelledby` на назву місяця (id — від місяця); день — коло-посилання `size-10`, `aria-label` починається з видимого числа, далі дата `РРРР-ММ-ДД`, «free slots», «today»; день із вільним слотом — тло `primary-soft`, текст `primary` і жирне число; обраний — тло `primary` і `aria-current="page"`; сьогодні — рамка `primary`; дні сусідніх місяців — `muted-foreground`; кроки місяцями «‹ Nov · Jan ›» (`ghost`, `aria-label` «Previous month, Nov») |
+| `MonthCalendar` | — | вибір дня (`/slots`, як у Calendly): `<table>` тижнів пн–нд з `aria-labelledby` на назву місяця (id — від місяця); день — коло-посилання `size-10`, `aria-label` починається з видимого числа, далі дата `РРРР-ММ-ДД`, «free slots», «today»; день із вільним слотом — тло `primary-soft`, текст `primary` і жирне число; обраний — тло `primary` і `aria-current="page"`; сьогодні — рамка `primary`; дні сусідніх місяців — `muted-foreground`; у заголовку — «Today» (лише коли обрано інший день) і кроки місяцями «‹ Nov · Jan ›» (`ghost`, `aria-label` «Previous month, Nov») |
 | `DayHeading` | — | заголовок дня в тижні (`h2`): день тижня `text-xs muted-foreground` і дата `РРРР-ММ-ДД` (`whitespace-nowrap`); сьогодні — тло `primary-soft`, текст `primary`, «today» для зчитувача |
 | `FeaturePanel` | — | панель продукту поруч із формою входу: знак і назва, головне речення `text-3xl font-bold`, розділи з іконкою в колі `card` (без тіні), примітка; тло `primary-soft`; показувати лише від `lg` вирішує сторінка |
+| `Toolbar` | — | смуга керування на всю ширину екрана одразу під шапкою: тло `card`, межа знизу `border`, вміст — у колонці `max-w-5xl`, `py-4`; на `/slots` — «Therapist», «Find client» і «Show» в один ряд від `sm` |
 | `PageHeader` | `back`, `leading`, `description`, `actions` | верх кожної сторінки застосунку: шлях назад («‹ Clients»), ведучий аватар (картка клієнта), `h1`, підпис, дії праворуч (головна — одна) |
 | `DescriptionList` | `numeric`, `muted` у пункті | пари «підпис — значення» (`<dl>`) сіткою 1–3 колонки: дані картки клієнта; дата — `numeric`, відсутнє («Not provided») — `muted` |
 | `Badge` | `held`, `confirmed`, `muted` (з крапкою); `neutral` | статус — пігулка з крапкою кольору статусу, завжди зі словом; `neutral` — ознака без статусу (тип клієнта, мова) |

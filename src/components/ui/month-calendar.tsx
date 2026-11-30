@@ -17,7 +17,8 @@ type Step = { href: string; label: string };
 // Календар місяця для вибору дня (як у Calendly): дні — кола; у дні є що обрати (marked, напр. вільний слот) — тоноване
 // коло primary-soft і жирне число; обраний — суцільне коло primary і aria-current="page" (посилання на показаний день);
 // сьогодні — рамка primary; дні сусідніх місяців приглушені. Назва посилання починається з видимого числа (голосове
-// керування), далі — дата, markLabel і «today». Кроки місяцями — з підписом, не лише стрілкою.
+// керування), далі — дата, markLabel і «today». Кроки місяцями — з підписом, не лише стрілкою; «Today» — лише коли
+// обрано інший день.
 export function MonthCalendar({
   label,
   weeks,
@@ -43,11 +44,16 @@ export function MonthCalendar({
   const labelId = `month-${month}`;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={labelId} className="text-base font-semibold whitespace-nowrap">
           {label}
         </h2>
         <nav aria-label="Months" className="flex items-center">
+          {selected !== today && (
+            <ButtonLink href={href(today)} variant="ghost" size="sm">
+              Today
+            </ButtonLink>
+          )}
           <ButtonLink href={previous.href} variant="ghost" size="sm" aria-label={`Previous month, ${previous.label}`}>
             <PreviousIcon />
             {previous.label}
@@ -91,7 +97,7 @@ export function MonthCalendar({
                       href={href(day)}
                       aria-current={isSelected ? "page" : undefined}
                       aria-label={[Number(day.slice(8)), day, isMarked && markLabel, day === today && "today"].filter(Boolean).join(", ")}
-                      className={`mx-auto grid size-10 place-items-center rounded-full tabular-nums ${tone} ${ring}`}
+                      className={`mx-auto grid size-10 place-items-center rounded-full tabular-nums sm:size-12 ${tone} ${ring}`}
                     >
                       {Number(day.slice(8))}
                     </Link>

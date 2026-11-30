@@ -56,4 +56,24 @@ describe("місяць для вибору дня", () => {
     expect(html).toMatch(/aria-label="30, 2026-11-30, today"[^>]*>30<\/a>/);
     expect(html).toMatch(/aria-label="Next month, Jan"[^>]*>.*?Jan/);
   });
+
+  it("«Today» у заголовку місяця веде на сьогодні — лише коли обрано інший день", () => {
+    const month = practiceMonth("2026-12-01");
+    const render = (selected: string) =>
+      renderToStaticMarkup(
+        createElement(MonthCalendar, {
+          label: month.label,
+          weeks: month.weeks,
+          selected,
+          today: "2026-11-30",
+          marked: new Set<string>(),
+          markLabel: "free slots",
+          href: (day: string) => `/slots?day=${day}`,
+          previous: { href: "/slots?day=2026-11-01", label: "Nov" },
+          next: { href: "/slots?day=2027-01-01", label: "Jan" },
+        }),
+      );
+    expect(render("2026-12-01")).toMatch(/<a [^>]*href="\/slots\?day=2026-11-30"[^>]*>Today<\/a>/);
+    expect(render("2026-11-30")).not.toMatch(/>Today</);
+  });
 });

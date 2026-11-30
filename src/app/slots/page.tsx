@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { MonthCalendar } from "@/components/ui/month-calendar";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
+import { Toolbar } from "@/components/ui/toolbar";
 import { requireRole } from "@/lib/auth/require-role";
 import { contactEmail, matchesClient } from "@/lib/scheduling/clients";
 import { slotsHref } from "@/lib/scheduling/links";
@@ -30,9 +31,9 @@ import { staffPageRefusal } from "@/lib/scheduling/visibility";
 import { holdSlot } from "./actions";
 
 // Слоти терапевта на день зі статусами, клієнтом і «Held until»; «Hold» — лише для вільного слоту
-// (AC-HOLD-01–03, 07, 17, 18, 24, 32, 33). Як у Calendly: день обирають календарем місяця (тоноване коло — у дні є вільний
-// слот), вільний час — кнопкою-посиланням (?slot=), і лише біля обраного часу з'являються клієнт і «Hold»; зайняті слоти
-// — блоки зі статусом і клієнтом. Правила утримання тримає база, сторінка лише показує. Терапевту — відмова (AC-HOLD-44).
+// (AC-HOLD-01–03, 07, 17, 18, 24, 32, 33). Терапевт — смугою вгорі; нижче, як у Calendly, календар місяця (тоноване коло —
+// у дні є вільний слот) і стовпчик часу дня: вільний час — кнопка-посилання (?slot=), і лише в обраному з'являються клієнт
+// і «Hold»; зайняті слоти — блоки зі статусом і клієнтом. Правила утримання тримає база, сторінка лише показує. Терапевту — відмова (AC-HOLD-44).
 export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
   const { supabase, role, name } = await requireRole();
   const refusal = staffPageRefusal(role);
@@ -79,46 +80,39 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
   return (
     <>
       <AppNav role={role} name={name} />
+      {/* Вибір терапевта — смугою на всю ширину під шапкою; пошук клієнта звужує список для «Hold». */}
+      <Toolbar>
+        <form className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <input type="hidden" name="day" value={day} />
+          {selectedSlot && <input type="hidden" name="slot" value={selectedSlot} />}
+          <Label>
+            Therapist
+            <Select name="therapist" defaultValue={therapist?.id}>
+              {therapists.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.full_name ?? t.email}
+                </option>
+              ))}
+            </Select>
+          </Label>
+          <Label>
+            Find client
+            <Input name="client" type="search" autoComplete="off" defaultValue={clientQuery} placeholder="Name or email" />
+          </Label>
+          <Button type="submit" variant="secondary">
+            Show
+          </Button>
+        </form>
+      </Toolbar>
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-8">
         <PageHeader title="Slots" description="A therapist's day: free, held and confirmed slots." />
         <ErrorMessage code={params.error} />
 
-        {/* В DOM: фільтр, день, місяць — Tab і телефон доходять до слотів дня раніше за 42 дні місяця; від lg місяць стає в
-            ліву колонку під фільтр. */}
-        <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-          <div className="lg:col-start-1 lg:row-start-1">
-            <Card>
-              <form className="flex flex-col gap-4">
-                <input type="hidden" name="day" value={day} />
-                {selectedSlot && <input type="hidden" name="slot" value={selectedSlot} />}
-                <Label>
-                  Therapist
-                  <Select name="therapist" defaultValue={therapist?.id}>
-                    {therapists.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.full_name ?? t.email}
-                      </option>
-                    ))}
-                  </Select>
-                </Label>
-                <Label>
-                  Find client
-                  <Input
-                    name="client"
-                    type="search"
-                    autoComplete="off"
-                    defaultValue={clientQuery}
-                    placeholder="Name or email"
-                  />
-                </Label>
-                <Button type="submit" variant="secondary">
-                  Show
-                </Button>
-              </form>
-            </Card>
-          </div>
-          <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Від lg — календар місяця на 3/4 ліворуч і слоти дня на 1/4 праворуч. У DOM (і на телефоні) слоти дня — перед
+            місяцем: Tab доходить до них раніше за 42 дні місяця. */}
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-4 lg:col-start-2 lg:row-start-1">
+            <div className="flex flex-col gap-2">
               <div className="flex flex-col">
                 <h2 id="day-slots" className="text-lg font-semibold tabular-nums">
                   {formatWeekday(day)} {day}
@@ -134,11 +128,6 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
                   <PreviousIcon />
                   {formatDayStep(previous)}
                 </ButtonLink>
-                {day !== today && (
-                  <ButtonLink href={dayHref(today)} variant="ghost" size="sm">
-                    Today
-                  </ButtonLink>
-                )}
                 <ButtonLink href={dayHref(next)} variant="ghost" size="sm" aria-label={`Next day, ${formatDayStep(next)}`}>
                   {formatDayStep(next)}
                   <NextIcon />
@@ -147,63 +136,62 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
             </div>
             {view.message && <p className="text-sm text-muted-foreground">{view.message}</p>}
             {view.slots.length > 0 && (
-              <Card>
-                <ol role="list" aria-labelledby="day-slots day-therapist" className="flex flex-col gap-2">
-                  {view.slots.map((slot) => {
-                    const start = formatPracticeTime(new Date(slot.starts_at));
-                    const time = `${start}–${formatPracticeTime(new Date(slot.ends_at))}`;
-                    const canHold = therapist && isHoldable(slot.status) && foundClients.length > 0;
-                    return (
-                      <li key={slot.id}>
-                        {canHold && slot.id !== selectedSlot ? (
-                          // Як кнопка часу в Calendly: обрати вільний час — і лише біля нього з'являються клієнт і «Hold».
-                          <CalendarEventLink href={slotsHref(therapist.id, day, clientQuery, slot.id)} scroll={false}>
-                            <span className="tabular-nums">{time}</span>{" "}
-                            <span className="font-normal text-muted-foreground">Free</span>
-                          </CalendarEventLink>
-                        ) : (
-                          <SlotEvent
-                            status={slot.status}
-                            clientName={slot.hold?.clients?.full_name}
-                            expiresAt={slot.hold?.expires_at}
-                            time={time}
-                            selected={canHold}
-                          >
-                            {canHold && (
-                              <form action={holdSlot} className="flex w-full items-center gap-2 sm:w-auto">
-                                <input type="hidden" name="slot_id" value={slot.id} />
-                                <input type="hidden" name="therapist" value={therapist.id} />
-                                <input type="hidden" name="day" value={day} />
-                                <input type="hidden" name="client" value={clientQuery} />
-                                <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
-                                  {/* Фокус — одразу на клієнта: після вибору часу наступний крок — для кого. */}
-                                  <Select size="sm" name="client_id" aria-label={`Client for ${start}`} defaultValue="" required autoFocus>
-                                    {/* Без клієнта за замовчуванням: помилковий клік не утримає слот на 24 години. */}
-                                    <option value="" disabled>
-                                      Choose a client
-                                    </option>
-                                    {foundClients.map((c) => (
-                                      <option key={c.id} value={c.id}>
-                                        {c.full_name} — {contactEmail(c)}
-                                      </option>
-                                    ))}
-                                  </Select>
-                                </div>
-                                <SubmitButton size="sm" pendingLabel="Holding…" aria-label={`Hold ${start}`}>
-                                  Hold
-                                </SubmitButton>
-                              </form>
-                            )}
-                          </SlotEvent>
+              <ol role="list" aria-labelledby="day-slots day-therapist" className="flex flex-col gap-2">
+              {view.slots.map((slot) => {
+                const start = formatPracticeTime(new Date(slot.starts_at));
+                const time = `${start}–${formatPracticeTime(new Date(slot.ends_at))}`;
+                const canHold = therapist && isHoldable(slot.status) && foundClients.length > 0;
+                return (
+                  <li key={slot.id}>
+                    {canHold && slot.id !== selectedSlot ? (
+                      // Як кнопка часу в Calendly: обрати вільний час — і лише в ньому з'являються клієнт і «Hold».
+                      <CalendarEventLink href={slotsHref(therapist.id, day, clientQuery, slot.id)} scroll={false}>
+                        <span className="tabular-nums">{time}</span>{" "}
+                        <span className="font-normal text-muted-foreground">Free</span>
+                      </CalendarEventLink>
+                    ) : (
+                      <SlotEvent
+                        stacked
+                        status={slot.status}
+                        clientName={slot.hold?.clients?.full_name}
+                        expiresAt={slot.hold?.expires_at}
+                        time={time}
+                        selected={canHold}
+                      >
+                        {canHold && (
+                          <form action={holdSlot} className="flex w-full flex-col items-start gap-2">
+                            <input type="hidden" name="slot_id" value={slot.id} />
+                            <input type="hidden" name="therapist" value={therapist.id} />
+                            <input type="hidden" name="day" value={day} />
+                            <input type="hidden" name="client" value={clientQuery} />
+                            <div className="w-full">
+                              {/* Фокус — одразу на клієнта: після вибору часу наступний крок — для кого. */}
+                              <Select size="sm" name="client_id" aria-label={`Client for ${start}`} defaultValue="" required autoFocus>
+                                {/* Без клієнта за замовчуванням: помилковий клік не утримає слот на 24 години. */}
+                                <option value="" disabled>
+                                  Choose a client
+                                </option>
+                                {foundClients.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.full_name} — {contactEmail(c)}
+                                  </option>
+                                ))}
+                              </Select>
+                            </div>
+                            <SubmitButton size="sm" pendingLabel="Holding…" aria-label={`Hold ${start}`}>
+                              Hold
+                            </SubmitButton>
+                          </form>
                         )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </Card>
+                      </SlotEvent>
+                    )}
+                  </li>
+                );
+              })}
+              </ol>
             )}
           </div>
-          <div className="lg:col-start-1 lg:row-start-2">
+          <div className="lg:col-start-1 lg:row-start-1">
             <Card>
               <MonthCalendar
                 label={month.label}
