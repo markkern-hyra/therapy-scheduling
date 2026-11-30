@@ -19,6 +19,10 @@
 //   - x-vercel-set-bypass-cookie НЕ надсилаємо: він потрібен браузеру для наступних запитів і відповідає
 //     редіректом із Set-Cookie, а smoke з redirect:"manual" тоді побачив би 3xx замість сторінки.
 //   - SMOKE_TARGET=deploy (ставить workflow для preview і staging) змінює лише підказки в повідомленнях про збій.
+//   - EXPECT_SUPABASE_REF (дія з postmortem docs/incidents/2026-11-30-staging-supabase-url.md): ref проєкту Supabase,
+//     у який має ходити цей деплой (staging і preview — SUPABASE_STAGING_REF, прод — SUPABASE_PROD_REF). supabaseRef з
+//     /api/health інший чи порожній → збій, що прямо називає NEXT_PUBLIC_SUPABASE_URL. Ловить і тихий випадок, коли
+//     preview чи staging ходить у прод-базу (db=ok, тож без цієї перевірки smoke був би зеленим). Ref — не секрет.
 const [rawBase = process.env.PROD_URL ?? "", expectSha = ""] = process.argv.slice(2);
 // client_payload.url від Vercel може прийти хостом без схеми — додаємо https://.
 const base = (/^https?:\/\//.test(rawBase) ? rawBase : rawBase ? `https://${rawBase}` : "").replace(/\/+$/, "");
@@ -34,6 +38,7 @@ const onVercel = (() => {
 })();
 const bypass = onVercel ? (process.env.VERCEL_AUTOMATION_BYPASS_SECRET ?? "").trim() : "";
 const target = process.env.SMOKE_TARGET === "deploy" ? "deploy" : "prod";
+const expectRef = (process.env.EXPECT_SUPABASE_REF ?? "").trim();
 
 const headers = { "user-agent": "smoke/2.0 (WS11)" };
 if (bypass) headers["x-vercel-protection-bypass"] = bypass;
@@ -111,6 +116,14 @@ async function main() {
   } else if (health.db !== "ok") {
     fail.push(
       `"/api/health": HTTP ${health.status}, db=${health.db ?? "?"}${health.reason ? ` (${health.reason})` : ""} — Supabase недоступний чи NEXT_PUBLIC_SUPABASE_URL у Vercel не той?`,
+    );
+  }
+  // Деплой ходить у свою базу. Старий деплой без поля supabaseRef і нерозібрана відповідь — без цієї перевірки.
+  if (expectRef && health && "supabaseRef" in health && health.supabaseRef !== expectRef) {
+    fail.push(
+      health.supabaseRef
+        ? `"/api/health": деплой ходить у базу ${health.supabaseRef}, а очікувалась ${expectRef} — NEXT_PUBLIC_SUPABASE_URL цього середовища у Vercel веде не в той проєкт Supabase`
+        : `"/api/health": supabaseRef порожній — NEXT_PUBLIC_SUPABASE_URL цього середовища у Vercel не адреса проєкту Supabase (https://<ref>.supabase.co); значення не друкуємо`,
     );
   }
   if (expectSha && health?.sha === "local") {
