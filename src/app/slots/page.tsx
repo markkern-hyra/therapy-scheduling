@@ -4,6 +4,7 @@ import { SlotEvent } from "@/app/_components/slot-event";
 import { StaffPageRefusal } from "@/app/_components/staff-page-refusal";
 import { SubmitButton } from "@/app/_components/submit-button";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { CalendarEventLink } from "@/components/ui/calendar-event";
 import { Card } from "@/components/ui/card";
 import { NextIcon, PreviousIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
@@ -29,8 +30,9 @@ import { staffPageRefusal } from "@/lib/scheduling/visibility";
 import { holdSlot } from "./actions";
 
 // Слоти терапевта на день зі статусами, клієнтом і «Held until»; «Hold» — лише для вільного слоту
-// (AC-HOLD-01–03, 07, 17, 18, 24, 32, 33). День обирають календарем місяця (крапка — у дні є вільний слот), слоти дня —
-// календарем дня з часом ліворуч. Правила утримання тримає база, сторінка лише показує. Терапевту — відмова (AC-HOLD-44).
+// (AC-HOLD-01–03, 07, 17, 18, 24, 32, 33). Як у Calendly: день обирають календарем місяця (тоноване коло — у дні є вільний
+// слот), вільний час — кнопкою-посиланням (?slot=), і лише біля обраного часу з'являються клієнт і «Hold»; зайняті слоти
+// — блоки зі статусом і клієнтом. Правила утримання тримає база, сторінка лише показує. Терапевту — відмова (AC-HOLD-44).
 export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
   const { supabase, role, name } = await requireRole();
   const refusal = staffPageRefusal(role);
@@ -52,6 +54,8 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
   // Пошук клієнта для утримання: за ім'ям або email, дитину — за email опікуна (AC-CARD-02).
   // shortcut: фільтр по вже прочитаних клієнтах бачить лише перші 1000 рядків (max_rows); з такою кількістю — у запит.
   const clientQuery = typeof params.client === "string" ? params.client : "";
+  // Обраний вільний час дня (?slot=); чужий чи зайнятий id просто нічого не обирає.
+  const selectedSlot = typeof params.slot === "string" ? params.slot : undefined;
   const foundClients = clients.filter((c) => matchesClient(c, clientQuery));
 
   // Слоти всієї сітки місяця одним запитом (≈ 200 рядків на терапевта): крапки вільних днів і слоти обраного дня.
@@ -86,6 +90,7 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
             <Card>
               <form className="flex flex-col gap-4">
                 <input type="hidden" name="day" value={day} />
+                {selectedSlot && <input type="hidden" name="slot" value={selectedSlot} />}
                 <Label>
                   Therapist
                   <Select name="therapist" defaultValue={therapist?.id}>
@@ -146,22 +151,33 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
                 <ol role="list" aria-labelledby="day-slots day-therapist" className="flex flex-col gap-2">
                   {view.slots.map((slot) => {
                     const start = formatPracticeTime(new Date(slot.starts_at));
+                    const time = `${start}–${formatPracticeTime(new Date(slot.ends_at))}`;
+                    const canHold = therapist && isHoldable(slot.status) && foundClients.length > 0;
                     return (
-                      <li key={slot.id} className="flex flex-col gap-1 sm:flex-row sm:gap-3">
-                        <span className="flex shrink-0 items-baseline gap-2 tabular-nums sm:w-20 sm:flex-col sm:gap-0 sm:pt-1">
-                          <span className="text-lg font-semibold">{start}</span>
-                          <span className="text-xs text-muted-foreground">–{formatPracticeTime(new Date(slot.ends_at))}</span>
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <SlotEvent status={slot.status} clientName={slot.hold?.clients?.full_name} expiresAt={slot.hold?.expires_at}>
-                            {therapist && isHoldable(slot.status) && foundClients.length > 0 && (
+                      <li key={slot.id}>
+                        {canHold && slot.id !== selectedSlot ? (
+                          // Як кнопка часу в Calendly: обрати вільний час — і лише біля нього з'являються клієнт і «Hold».
+                          <CalendarEventLink href={slotsHref(therapist.id, day, clientQuery, slot.id)} scroll={false}>
+                            <span className="tabular-nums">{time}</span>{" "}
+                            <span className="font-normal text-muted-foreground">Free</span>
+                          </CalendarEventLink>
+                        ) : (
+                          <SlotEvent
+                            status={slot.status}
+                            clientName={slot.hold?.clients?.full_name}
+                            expiresAt={slot.hold?.expires_at}
+                            time={time}
+                            selected={canHold}
+                          >
+                            {canHold && (
                               <form action={holdSlot} className="flex w-full items-center gap-2 sm:w-auto">
                                 <input type="hidden" name="slot_id" value={slot.id} />
                                 <input type="hidden" name="therapist" value={therapist.id} />
                                 <input type="hidden" name="day" value={day} />
                                 <input type="hidden" name="client" value={clientQuery} />
                                 <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
-                                  <Select size="sm" name="client_id" aria-label={`Client for ${start}`} defaultValue="" required>
+                                  {/* Фокус — одразу на клієнта: після вибору часу наступний крок — для кого. */}
+                                  <Select size="sm" name="client_id" aria-label={`Client for ${start}`} defaultValue="" required autoFocus>
                                     {/* Без клієнта за замовчуванням: помилковий клік не утримає слот на 24 години. */}
                                     <option value="" disabled>
                                       Choose a client
@@ -173,13 +189,13 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
                                     ))}
                                   </Select>
                                 </div>
-                                <SubmitButton variant="secondary" size="sm" pendingLabel="Holding…" aria-label={`Hold ${start}`}>
+                                <SubmitButton size="sm" pendingLabel="Holding…" aria-label={`Hold ${start}`}>
                                   Hold
                                 </SubmitButton>
                               </form>
                             )}
                           </SlotEvent>
-                        </div>
+                        )}
                       </li>
                     );
                   })}

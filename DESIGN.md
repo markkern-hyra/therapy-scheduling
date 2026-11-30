@@ -62,7 +62,7 @@
 | `muted-foreground` на `muted` | 6.0 | 6.3 | ≥ 4.5 |
 | `primary` (посилання, назва в `LinkCard`) на `card` | 5.7 | 8.8 | ≥ 4.5 |
 | `primary` на `background` | 5.4 | 9.5 | ≥ 4.5 |
-| `primary` (поточний розділ, ініціали) на `primary-soft` | 5.1 | 6.7 | ≥ 4.5 |
+| `primary` (поточний розділ, ініціали, вільний день у `MonthCalendar`, вільний час під наведенням) на `primary-soft` | 5.1 | 6.7 | ≥ 4.5 |
 | `primary-foreground` на `primary` | 5.5 | 9.0 | ≥ 4.5 |
 | `primary-foreground` на `primary-hover` | 6.8 | 10.6 | ≥ 4.5 |
 | `destructive` на `destructive-soft` | 5.4 | 5.8 | ≥ 4.5 |
@@ -75,10 +75,9 @@
 | `ring` на `card` | 5.7 | 8.8 | ≥ 3 |
 | `card-foreground` (підпис обраного `Choice`) на `primary-soft` | 14.0 | 11.6 | ≥ 4.5 |
 | `primary` (рамка обраного `Choice`) на `primary-soft` | 5.1 | 6.7 | ≥ 3 |
-| `muted-foreground` (опис розділу на панелі входу, день тижня сьогодні) на `primary-soft` | 6.1 | 5.4 | ≥ 4.5 |
+| `muted-foreground` (опис розділу на панелі входу, день тижня сьогодні, «Free» в обраному слоті) на `primary-soft` | 6.1 | 5.4 | ≥ 4.5 |
 | `foreground` (клієнт у слоті «Held») на `status-held` | 13.6 | 10.6 | ≥ 4.5 |
 | `muted-foreground` («Held until» у слоті «Held») на `status-held` | 5.9 | 5.0 | ≥ 4.5 |
-| `muted-foreground` (час слоту в тижні) на `status-confirmed` | 5.7 | 5.0 | ≥ 4.5 |
 | `foreground` (клієнт у слоті «Confirmed») на `status-confirmed` | 13.1 | 10.7 | ≥ 4.5 |
 
 ## 3. Типографіка
@@ -92,7 +91,7 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 | Назва продукту | `text-base font-semibold` + `BrandMark` | шапка, над карткою входу |
 | Заголовок сторінки | `text-3xl font-bold tracking-tight` | один `h1` на сторінку (`PageHeader`); у картці входу — `text-2xl font-semibold` («Sign in»), у картці `AuthShell` — `text-lg font-semibold` (повідомлення без ролі); головне речення панелі входу — `p` `text-3xl font-bold tracking-tight` |
 | Заголовок розділу | `text-lg font-semibold` | `h2`: заголовок `Card`, заголовок дня на `/slots` |
-| Час слоту | `text-lg font-semibold tabular-nums` | початок слоту; кінець — `text-xs text-muted-foreground` |
+| Час слоту | `text-sm font-semibold tabular-nums` | «09:00–10:00» у блоці слоту (`SlotEvent`, `CalendarEventLink`) — день і тиждень |
 | Основний текст | `text-base` | текст, значення полів, значення `DescriptionList` (`font-medium`) |
 | Рядок списку | `text-base` (ім'я — `font-semibold`/`font-medium`) | `ListItem` |
 | Повідомлення, допоміжний рядок | `text-sm` | `Alert`, контакт під ім'ям у рядку клієнта |
@@ -109,16 +108,16 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
   поля й кнопка стоять в один ряд (форма картки, вибір клієнта й «Hold» у слоті); у рядку списку й у шапці — `h-8` (`Button` і `Select`
   `size="sm"`, `NavLink`).
 - Розміри — не відступи, тож кроки вище до них не застосовні: висоти `h-8`/`h-10`, коло аватара й знак продукту
-  `size-8`/`size-12`, крапка статусу `size-1.5`, коло іконки `size-10`, колонка часу слоту `w-20`, вибір клієнта в слоті `sm:w-56`, сітка підписів у рядку клієнта
+  `size-8`/`size-12`, крапка статусу `size-1.5`, коло іконки `size-10`, вибір клієнта в обраному слоті `sm:w-56`, сітка підписів у рядку клієнта
   `sm:w-96`, плитки `LinkCard` — від `18rem` (`auto-fit`), ліва колонка `/slots` (фільтр і місяць) — `22rem`, день
-  місяця — `h-8`, крапка вільного дня — `size-1`, колонка дня без слотів у тижні — від `6.5rem` (`0.6fr` проти `1fr`).
+  місяця — коло `size-10`, колонка дня без слотів у тижні — від `6.5rem` (`0.6fr` проти `1fr`).
 - Вміст — одна колонка `max-w-5xl` (1024px): списки й розклад дихають, контакт не переноситься. Нова картка від `lg` —
   дві колонки на всю ширину (`2fr`/`3fr`: звернення й форма); `/slots` від `lg` — `22rem` і день. Вхід від `lg` — дві
   половини екрана (панель продукту на `primary-soft` і форма `max-w-sm`), вужче — лише форма зі знаком; «доступу ще
   немає» — `max-w-sm` (384px) по центру (`AuthShell`).
-- Радіуси (`@theme`): `rounded-sm` (8px) — кнопки, поля, `Choice`, пункт навігації, знак продукту, `CalendarEvent`, день
-  `MonthCalendar`; `rounded-md` (12px)
-  — `Card`, `List`, `Alert`, `LinkCard`, `EmptyState`; `rounded-full` — бейджі, аватари, кола іконок.
+- Радіуси (`@theme`): `rounded-sm` (8px) — кнопки, поля, `Choice`, пункт навігації, знак продукту, `CalendarEvent`,
+  `CalendarEventLink`; `rounded-md` (12px) — `Card`, `List`, `Alert`, `LinkCard`, `EmptyState`; `rounded-full` — бейджі,
+  аватари, кола іконок, дні `MonthCalendar`.
 - Тінь — лише `shadow-card` на поверхнях (`Card`, `List`, `LinkCard`, `EmptyState`), разом із рамкою 1px
   `border`. Кнопки, поля й бейджі — без тіні.
 - Вузький екран (< 640px): розділи шапки — другим рядком; аватар у шапці — з `sm`, ім'я й роль видно з `md`, а вужче —
@@ -134,7 +133,7 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 
 | Компонент | Варіанти | Правило |
 |---|---|---|
-| `Button` | `primary`, `secondary`, `ghost`; `size`: `md` (h-10), `sm` (h-8) | `primary` — одна основна дія на екран («Create client», «Sign in»); `secondary` — «Show», «Cancel», дії в рядках («Hold», «Confirm»); `ghost` — тихі дії без рамки («Sign out» у шапці, кроки днями; на `/no-access` «Sign out» — `secondary`, бо це єдина дія картки). Під час надсилання — текст стану («Creating…») і `disabled` |
+| `Button` | `primary`, `secondary`, `ghost`; `size`: `md` (h-10), `sm` (h-8) | `primary` — одна основна дія на екран («Create client», «Sign in»); `secondary` — «Show», «Cancel», дії в рядках («Confirm»); «Hold» — `primary` `sm` в обраному слоті `/slots`: показано лише одну таку дію; `ghost` — тихі дії без рамки («Sign out» у шапці, кроки днями; на `/no-access` «Sign out» — `secondary`, бо це єдина дія картки). Під час надсилання — текст стану («Creating…») і `disabled` |
 | `ButtonLink` (у `button.tsx`) | ті самі, що `Button` | перехід, що виглядає як кнопка: «New client» (`primary`), «Cancel», кроки днями «‹ Mon 26 · Wed 28 ›», «Today», тижнями «Previous week · This week · Next week» (`ghost`, `aria-label` «Previous day, Mon 26» / «Next day, Wed 28»; повна дата — у заголовку дня) |
 | `Input` + `Label` | — | `Label` обгортає поле (`<Label>Email<Input … /></Label>`) — зв'язок без `htmlFor`; placeholder не замість підпису; обов'язкові поля — `required`; форма картки — `noValidate` (перевіряє сервер, текст помилки — з AC) |
 | `Textarea` | — | багаторядкове поле (текст звернення, зріз 4): вигляд `Input` (`border-input bg-card`, `rounded-sm`, `px-3 py-2`), висота — `rows`; `Label` обгортає поле, підказка під ним — `text-sm text-muted-foreground` через `aria-describedby`; межа довжини — `maxLength` |
@@ -143,8 +142,8 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 | `Choice` | — | радіокнопка в рамці для 2–3 варіантів замість `Select` («Adult» / «Child»); групу обгортає `<fieldset>` з `<legend>`; обраний — рамка `primary` і тло `primary-soft` |
 | `Card` | `title` | поверхня розділу: `card`, рамка, `shadow-card`, `p-6`; заголовок — `h2` |
 | `List` + `ListItem` | — | список рядків на поверхні з роздільниками — клієнти, утримання; `role="list"` (Safari прибирає семантику списку без `list-style`), `aria-labelledby` на заголовок, що його називає; рядок переносить частини на вузькому екрані |
-| `CalendarEvent` | `status`: `free`, `held`, `confirmed`, `past`; `layout`: `row`, `stack` | слот у календарі дня й тижня: вільний — пунктирна рамка `border` на `card`, «Held» / «Confirmed» — тло `status-held` / `status-confirmed`, «Past» — `muted`; текст `foreground`, статус завжди ще й словом (`StatusBadge` чи «Free»); `stack` — частини одна під одною (колонка тижня) |
-| `MonthCalendar` | — | вибір дня (`/slots`): `<table>` тижнів пн–нд з `aria-labelledby` на назву місяця (id — від місяця); день — посилання, назва якого починається з видимого числа, далі для зчитувача (`sr-only`) — дата `РРРР-ММ-ДД`, «free slots», «today»; обраний — тло `primary` і `aria-current="page"`, сьогодні — рамка `primary`, дні сусідніх місяців — `muted-foreground`; крапка `primary` — у дні є вільний слот; кроки місяцями «‹ Nov · Jan ›» (`ghost`, `aria-label` «Previous month, Nov») |
+| `CalendarEvent` + `CalendarEventLink` | `status`: `free`, `held`, `confirmed`, `past`, `selected`; `layout`: `row`, `stack` | слот у календарі дня й тижня: вільний — пунктирна рамка `border` на `card`, «Held» / «Confirmed» — тло `status-held` / `status-confirmed`, «Past» — `muted`, `selected` — обраний вільний час: рамка `primary` на `primary-soft` і дія поруч; текст `foreground`, статус завжди ще й словом (`StatusBadge` чи «Free»); `stack` — частини одна під одною (колонка тижня). `CalendarEventLink` — вільний час, який можна обрати (як кнопка часу в Calendly): рамка й текст `primary`, наведення — `primary-soft` |
+| `MonthCalendar` | — | вибір дня (`/slots`, як у Calendly): `<table>` тижнів пн–нд з `aria-labelledby` на назву місяця (id — від місяця); день — коло-посилання `size-10`, `aria-label` починається з видимого числа, далі дата `РРРР-ММ-ДД`, «free slots», «today»; день із вільним слотом — тло `primary-soft`, текст `primary` і жирне число; обраний — тло `primary` і `aria-current="page"`; сьогодні — рамка `primary`; дні сусідніх місяців — `muted-foreground`; кроки місяцями «‹ Nov · Jan ›» (`ghost`, `aria-label` «Previous month, Nov») |
 | `DayHeading` | — | заголовок дня в тижні (`h2`): день тижня `text-xs muted-foreground` і дата `РРРР-ММ-ДД` (`whitespace-nowrap`); сьогодні — тло `primary-soft`, текст `primary`, «today» для зчитувача |
 | `FeaturePanel` | — | панель продукту поруч із формою входу: знак і назва, головне речення `text-3xl font-bold`, розділи з іконкою в колі `card` (без тіні), примітка; тло `primary-soft`; показувати лише від `lg` вирішує сторінка |
 | `PageHeader` | `back`, `leading`, `description`, `actions` | верх кожної сторінки застосунку: шлях назад («‹ Clients»), ведучий аватар (картка клієнта), `h1`, підпис, дії праворуч (головна — одна) |
@@ -161,8 +160,8 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 Компоненти застосунку (`AppNav` — знак і назва, розділи ролі з іконками, аватар з ім'ям і роллю, «Sign out»;
 `AuthShell` — «доступу ще немає» (лише знак і назва над карткою); вхід — власний макет сторінки `/login` (`FeaturePanel`
 від `lg` і форма з `SubmitButton` «Signing in…»); назва й призначення — `PRODUCT`
-у `src/lib/product.ts`; `SlotEvent` — `CalendarEvent` слоту: час (у тижні), клієнт або «Free», `HeldUntil`, `StatusBadge`
-і дія; `HeldUntil` — «Held until <дата> <час>» з `TimeIcon` (дата й час не рвуться всередині); `WeekCalendar` — тиждень
+у `src/lib/product.ts`; `SlotEvent` — `CalendarEvent` слоту: час, клієнт або «Free», `HeldUntil`, `StatusBadge` і дія
+(на `/slots` — лише в обраному вільному слоті: клієнт з фокусом і «Hold»; решта вільних — `CalendarEventLink` з `?slot=`); `HeldUntil` — «Held until <дата> <час>» з `TimeIcon` (дата й час не рвуться всередині); `WeekCalendar` — тиждень
 пн–нд сіткою «день × час» у `Card`: від `lg` обгортки днів і списки — `display: contents`, клітинки стають у сітку
 змінними `--col`/`--row`; `ErrorMessage`; `StatusBadge`, що перетворює статус на варіант `Badge`;
 `ClientCardForm`; `NewClientForm` — поле звернення в `Card` «Draft from a client's request» над `ClientCardForm`,

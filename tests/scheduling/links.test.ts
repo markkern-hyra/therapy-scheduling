@@ -14,6 +14,11 @@ describe("slotsHref: адреса дня на сторінці слотів", ()
     );
     expect(slotsHref("t1", "2026-10-27", "")).toBe("/slots?therapist=t1&day=2026-10-27");
   });
+
+  it("обраний час дня (як у Calendly) — slot в адресі разом із днем і пошуком; без нього — без slot", () => {
+    expect(slotsHref("t1", "2026-10-27", "ann", "s1")).toBe("/slots?therapist=t1&day=2026-10-27&client=ann&slot=s1");
+    expect(slotsHref("t1", "2026-10-27", "", "s1")).toBe("/slots?therapist=t1&day=2026-10-27&slot=s1");
+  });
 });
 
 describe("scheduleHref: адреса тижня в розкладі", () => {

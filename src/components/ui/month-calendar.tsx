@@ -14,10 +14,10 @@ const WEEKDAYS = [
 
 type Step = { href: string; label: string };
 
-// Календар місяця для вибору дня: тижні пн–нд, обраний день — тло primary і aria-current="page" (посилання на показаний
-// день), сьогодні — рамка primary, дні сусідніх місяців приглушені. Крапка під числом — у дні є що зробити (marked, напр.
-// вільний слот). Назва посилання починається з видимого числа (голосове керування), далі для зчитувача — дата,
-// markLabel і «today». Кроки місяцями — з підписом, не лише стрілкою.
+// Календар місяця для вибору дня (як у Calendly): дні — кола; у дні є що обрати (marked, напр. вільний слот) — тоноване
+// коло primary-soft і жирне число; обраний — суцільне коло primary і aria-current="page" (посилання на показаний день);
+// сьогодні — рамка primary; дні сусідніх місяців приглушені. Назва посилання починається з видимого числа (голосове
+// керування), далі — дата, markLabel і «today». Кроки місяцями — з підписом, не лише стрілкою.
 export function MonthCalendar({
   label,
   weeks,
@@ -76,28 +76,24 @@ export function MonthCalendar({
               {week.map((day) => {
                 const isSelected = day === selected;
                 const isMarked = marked.has(day);
+                // Як у Calendly: день, у якому є що обрати, — тоноване коло й жирне число; обраний — суцільне коло primary.
                 const tone = isSelected
                   ? "bg-primary font-semibold text-primary-foreground"
-                  : day === today
-                    ? "font-semibold text-primary ring-1 ring-inset ring-primary hover:bg-muted"
+                  : isMarked
+                    ? "bg-primary-soft font-semibold text-primary hover:bg-primary hover:text-primary-foreground"
                     : day.startsWith(month)
                       ? "text-card-foreground hover:bg-muted"
                       : "text-muted-foreground hover:bg-muted";
+                const ring = day === today && !isSelected ? "ring-1 ring-inset ring-primary" : "";
                 return (
-                  <td key={day} className="p-1">
+                  <td key={day} className="py-1">
                     <Link
                       href={href(day)}
                       aria-current={isSelected ? "page" : undefined}
-                      className={`flex h-8 flex-col items-center justify-center rounded-sm tabular-nums ${tone}`}
+                      aria-label={[Number(day.slice(8)), day, isMarked && markLabel, day === today && "today"].filter(Boolean).join(", ")}
+                      className={`mx-auto grid size-10 place-items-center rounded-full tabular-nums ${tone} ${ring}`}
                     >
                       {Number(day.slice(8))}
-                      <span className="sr-only">
-                        {[day, isMarked && markLabel, day === today && "today"].filter(Boolean).map((part) => `, ${part}`)}
-                      </span>
-                      <span
-                        aria-hidden
-                        className={`size-1 rounded-full ${isMarked ? (isSelected ? "bg-primary-foreground" : "bg-primary") : ""}`}
-                      />
                     </Link>
                   </td>
                 );

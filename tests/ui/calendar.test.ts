@@ -49,16 +49,11 @@ describe("місяць для вибору дня", () => {
         next: { href: "/slots?day=2027-01-01", label: "Jan" },
       }),
     );
-    // Назва посилання = видиме число + для зчитувача дата, «free slots», «today».
-    const name = (day: string) => {
-      const link = new RegExp(`<a [^>]*href="/slots\\?day=${day}"[^>]*>(.*?)</a>`).exec(html)![1];
-      return link.replace(/<span aria-hidden="true"[^>]*><\/span>/g, "").replace(/<[^>]+>/g, "");
-    };
-    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/slots\?day=2026-12-01"/);
+    // Назва посилання (aria-label) починається з видимого числа, далі — дата, «free slots», «today».
+    expect(html).toMatch(/<a aria-current="page" aria-label="1, 2026-12-01"[^>]*href="\/slots\?day=2026-12-01"[^>]*>1<\/a>/);
     expect(html.match(/aria-current=/g)).toHaveLength(1);
-    expect(name("2026-12-01")).toBe("1, 2026-12-01");
-    expect(name("2026-12-02")).toBe("2, 2026-12-02, free slots");
-    expect(name("2026-11-30")).toBe("30, 2026-11-30, today");
+    expect(html).toMatch(/aria-label="2, 2026-12-02, free slots"[^>]*>2<\/a>/);
+    expect(html).toMatch(/aria-label="30, 2026-11-30, today"[^>]*>30<\/a>/);
     expect(html).toMatch(/aria-label="Next month, Jan"[^>]*>.*?Jan/);
   });
 });
