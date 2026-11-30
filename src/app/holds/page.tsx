@@ -1,10 +1,11 @@
 import { AppNav } from "@/app/_components/app-nav";
 import { ErrorMessage } from "@/app/_components/error-message";
+import { HeldUntil } from "@/app/_components/held-until";
 import { StaffPageRefusal } from "@/app/_components/staff-page-refusal";
 import { StatusBadge } from "@/app/_components/status-badge";
 import { SubmitButton } from "@/app/_components/submit-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { HoldsIcon, TimeIcon } from "@/components/ui/icons";
+import { HoldsIcon } from "@/components/ui/icons";
 import { List, ListItem } from "@/components/ui/list";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireRole } from "@/lib/auth/require-role";
@@ -52,15 +53,7 @@ export default async function HoldsPage({ searchParams }: PageProps<"/holds">) {
                     {hold.slots.profiles?.full_name ?? hold.slots.profiles?.email ?? "—"} ·{" "}
                     {formatPracticeDateTime(new Date(hold.slots.starts_at))}
                   </span>
-                  {hold.status === "Held" && (
-                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                      <TimeIcon />
-                      <span>
-                        Held until{" "}
-                        <span className="whitespace-nowrap">{formatPracticeDateTime(new Date(hold.expires_at))}</span>
-                      </span>
-                    </span>
-                  )}
+                  {hold.status === "Held" && <HeldUntil expiresAt={hold.expires_at} />}
                 </span>
                 <StatusBadge status={hold.status} />
                 {hold.status === "Held" && (

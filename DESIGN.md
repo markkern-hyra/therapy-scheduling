@@ -3,12 +3,13 @@
 - **Джерело:** артефакт Claude Design (Design System) «Therapy Scheduling» — https://claude.ai/artifact/LmSdGitY1aeGTpppnvrLb6
   (приватний; `project/README.md` — бренд-бук, `project/tokens.json` — токени; знімок — в описі PR дизайн-системи);
   теплий спокійний напрям — аудит дизайну https://claude.ai/artifact/PN4bLEFMwYZ3AkjUPedMMj (приватний; рішення людини:
-  шрифт A, пісочний «Held», розклад списком по днях)
+  шрифт A, пісочний «Held»; розклад списком по днях — замінено календарем, ADR 0011)
 - **Вхід від PM:** розділ «Вигляд і тон» у `requirements/product.md` (знімок 2026-10-26)
 - **Код:** токени — `src/app/globals.css`; компоненти — `src/components/ui/` (власні, на токенах; ADR 0005);
   перевірка — `npm run check:design`
 - **Рішення:** `docs/decisions/0005-design-system-semantic-tokens.md` (замінює ADR 0004);
-  `docs/decisions/0008-warm-design-direction.md` (теплий напрям, доповнює 0005)
+  `docs/decisions/0008-warm-design-direction.md` (теплий напрям, доповнює 0005);
+  `docs/decisions/0011-calendar-views-and-wide-layouts.md` (слоти й розклад календарем, вхід і нова картка на всю ширину)
 
 ## 1. Огляд
 
@@ -74,6 +75,10 @@
 | `ring` на `card` | 5.7 | 8.8 | ≥ 3 |
 | `card-foreground` (підпис обраного `Choice`) на `primary-soft` | 14.0 | 11.6 | ≥ 4.5 |
 | `primary` (рамка обраного `Choice`) на `primary-soft` | 5.1 | 6.7 | ≥ 3 |
+| `muted-foreground` (опис розділу на панелі входу, день тижня сьогодні) на `primary-soft` | 6.1 | 5.4 | ≥ 4.5 |
+| `foreground` (клієнт у слоті «Held») на `status-held` | 13.6 | 10.6 | ≥ 4.5 |
+| `muted-foreground` («Held until» у слоті «Held») на `status-held` | 5.9 | 5.0 | ≥ 4.5 |
+| `foreground` (клієнт у слоті «Confirmed») на `status-confirmed` | 13.1 | 10.7 | ≥ 4.5 |
 
 ## 3. Типографіка
 
@@ -84,7 +89,7 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 | Роль | Клас | Де |
 |---|---|---|
 | Назва продукту | `text-base font-semibold` + `BrandMark` | шапка, над карткою входу |
-| Заголовок сторінки | `text-3xl font-bold tracking-tight` | один `h1` на сторінку (`PageHeader`); у картці `AuthShell` — `text-2xl font-semibold` («Sign in») чи `text-lg font-semibold` (повідомлення без ролі) |
+| Заголовок сторінки | `text-3xl font-bold tracking-tight` | один `h1` на сторінку (`PageHeader`); у картці входу — `text-2xl font-semibold` («Sign in»), у картці `AuthShell` — `text-lg font-semibold` (повідомлення без ролі); головне речення панелі входу — `p` `text-3xl font-bold tracking-tight` |
 | Заголовок розділу | `text-lg font-semibold` | `h2`: заголовок `Card`, заголовок дня на `/slots` |
 | Час слоту | `text-lg font-semibold tabular-nums` | початок слоту; кінець — `text-xs text-muted-foreground` |
 | Основний текст | `text-base` | текст, значення полів, значення `DescriptionList` (`font-medium`) |
@@ -103,17 +108,22 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
   поля й кнопка стоять в один ряд (фільтр на `/slots`); у рядку списку й у шапці — `h-8` (`Button` і `Select`
   `size="sm"`, `NavLink`).
 - Розміри — не відступи, тож кроки вище до них не застосовні: висоти `h-8`/`h-10`, коло аватара й знак продукту
-  `size-8`/`size-12`, крапка статусу `size-1.5`, коло іконки `size-10`, колонка часу слоту `w-20`, вибір клієнта в рядку слоту `sm:w-56`, сітка підписів у рядку клієнта
-  `sm:w-96`, плитки `LinkCard` — від `18rem` (`auto-fit`), колонки фільтра `20rem`/`14rem`/`14rem`.
-- Вміст — одна колонка `max-w-5xl` (1024px): списки й розклад дихають, контакт не переноситься; форма з розділами в
-  `Card` — `max-w-xl` (576px); вхід і «доступу ще немає» — `max-w-sm` (384px) по центру (`AuthShell`).
-- Радіуси (`@theme`): `rounded-sm` (8px) — кнопки, поля, `Choice`, пункт навігації, знак продукту; `rounded-md` (12px)
+  `size-8`/`size-12`, крапка статусу `size-1.5`, коло іконки `size-10`, колонка часу слоту `w-20`, вибір клієнта в слоті `sm:w-56`, сітка підписів у рядку клієнта
+  `sm:w-96`, плитки `LinkCard` — від `18rem` (`auto-fit`), ліва колонка `/slots` (фільтр і місяць) — `22rem`, день
+  місяця — `h-8`, крапка вільного дня — `size-1`, колонка дня без слотів у тижні — від `6.5rem` (`0.6fr` проти `1fr`).
+- Вміст — одна колонка `max-w-5xl` (1024px): списки й розклад дихають, контакт не переноситься. Нова картка від `lg` —
+  дві колонки на всю ширину (`2fr`/`3fr`: звернення й форма); `/slots` від `lg` — `22rem` і день. Вхід від `lg` — дві
+  половини екрана (панель продукту на `primary-soft` і форма `max-w-sm`), вужче — лише форма зі знаком; «доступу ще
+  немає» — `max-w-sm` (384px) по центру (`AuthShell`).
+- Радіуси (`@theme`): `rounded-sm` (8px) — кнопки, поля, `Choice`, пункт навігації, знак продукту, `CalendarEvent`, день
+  `MonthCalendar`; `rounded-md` (12px)
   — `Card`, `List`, `Alert`, `LinkCard`, `EmptyState`; `rounded-full` — бейджі, аватари, кола іконок.
 - Тінь — лише `shadow-card` на поверхнях (`Card`, `List`, `LinkCard`, `EmptyState`), разом із рамкою 1px
   `border`. Кнопки, поля й бейджі — без тіні.
 - Вузький екран (< 640px): розділи шапки — другим рядком; аватар у шапці — з `sm`, ім'я й роль видно з `md`, а вужче —
-  лише для зчитувача екрана (`sr-only`); рядок списку переносить частини (дія слоту — на всю ширину під часом, підписи
-  полів клієнта — під ім'ям до `lg`), горизонтальної прокрутки немає.
+  лише для зчитувача екрана (`sr-only`); рядок списку переносить частини (підписи полів клієнта — під ім'ям до `lg`); слот
+  дня — час над блоком, дія слоту — на всю ширину; тиждень — дні стовпчиком без порожніх днів; панель входу схована;
+  горизонтальної прокрутки немає.
 
 ## 5. Компоненти й варіанти
 
@@ -123,14 +133,16 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 | Компонент | Варіанти | Правило |
 |---|---|---|
 | `Button` | `primary`, `secondary`, `ghost`; `size`: `md` (h-10), `sm` (h-8) | `primary` — одна основна дія на екран («Create client», «Sign in»); `secondary` — «Show», «Cancel», дії в рядках («Hold», «Confirm»); `ghost` — тихі дії без рамки («Sign out» у шапці, кроки днями; на `/no-access` «Sign out» — `secondary`, бо це єдина дія картки). Під час надсилання — текст стану («Creating…») і `disabled` |
-| `ButtonLink` (у `button.tsx`) | ті самі, що `Button` | перехід, що виглядає як кнопка: «New client» (`primary`), «Cancel», кроки днями «‹ Mon 26 · Wed 28 ›» (`ghost`, `aria-label` «Previous day, Mon 26» / «Next day, Wed 28»; повна дата — у заголовку дня) |
+| `ButtonLink` (у `button.tsx`) | ті самі, що `Button` | перехід, що виглядає як кнопка: «New client» (`primary`), «Cancel», кроки днями «‹ Mon 26 · Wed 28 ›», «Today», тижнями «Previous week · This week · Next week» (`ghost`, `aria-label` «Previous day, Mon 26» / «Next day, Wed 28»; повна дата — у заголовку дня) |
 | `Input` + `Label` | — | `Label` обгортає поле (`<Label>Email<Input … /></Label>`) — зв'язок без `htmlFor`; placeholder не замість підпису; обов'язкові поля — `required`; форма картки — `noValidate` (перевіряє сервер, текст помилки — з AC) |
 | `Textarea` | — | багаторядкове поле (текст звернення, зріз 4): вигляд `Input` (`border-input bg-card`, `rounded-sm`, `px-3 py-2`), висота — `rows`; `Label` обгортає поле, підказка під ним — `text-sm text-muted-foreground` через `aria-describedby`; межа довжини — `maxLength` |
 | `FieldError` | — | помилка одного поля форми: під полем, `text-sm text-destructive`, `role="alert"`, текст дослівно з AC; без тексту нічого не показує. Загальні відмови — `Alert` над формою |
 | `Select` | `size`: `md`, `sm` | той самий вигляд, що `Input`; `sm` — у рядку списку поруч із `Button sm` |
 | `Choice` | — | радіокнопка в рамці для 2–3 варіантів замість `Select` («Adult» / «Child»); групу обгортає `<fieldset>` з `<legend>`; обраний — рамка `primary` і тло `primary-soft` |
 | `Card` | `title` | поверхня розділу: `card`, рамка, `shadow-card`, `p-6`; заголовок — `h2` |
-| `List` + `ListItem` | — | список рядків на поверхні з роздільниками — розклад дня, клієнти; `role="list"` (Safari прибирає семантику списку без `list-style`), `aria-labelledby` на заголовок, що його називає; рядок переносить частини на вузькому екрані |
+| `List` + `ListItem` | — | список рядків на поверхні з роздільниками — клієнти, утримання; `role="list"` (Safari прибирає семантику списку без `list-style`), `aria-labelledby` на заголовок, що його називає; рядок переносить частини на вузькому екрані |
+| `CalendarEvent` | `status`: `free`, `held`, `confirmed`, `past`; `layout`: `row`, `stack` | слот у календарі дня й тижня: вільний — пунктирна рамка `border` на `card`, «Held» / «Confirmed» — тло `status-held` / `status-confirmed`, «Past» — `muted`; текст `foreground`, статус завжди ще й словом (`StatusBadge` чи «Free»); `stack` — частини одна під одною (колонка тижня) |
+| `MonthCalendar` | — | вибір дня (`/slots`): `<table>` тижнів пн–нд з `aria-labelledby` на назву місяця; день — посилання з датою `РРРР-ММ-ДД` в `aria-label`; обраний — тло `primary` і `aria-current="date"`, сьогодні — рамка `primary` і «today» в `aria-label`, дні сусідніх місяців — `muted-foreground`; крапка `primary` — у дні є вільний слот («free slots» в `aria-label`); кроки місяцями «‹ Nov · Jan ›» (`ghost`, `aria-label` «Previous month, Nov») |
 | `PageHeader` | `back`, `leading`, `description`, `actions` | верх кожної сторінки застосунку: шлях назад («‹ Clients»), ведучий аватар (картка клієнта), `h1`, підпис, дії праворуч (головна — одна) |
 | `DescriptionList` | `numeric`, `muted` у пункті | пари «підпис — значення» (`<dl>`) сіткою 1–3 колонки: дані картки клієнта; дата — `numeric`, відсутнє («Not provided») — `muted` |
 | `Badge` | `held`, `confirmed`, `muted` (з крапкою); `neutral` | статус — пігулка з крапкою кольору статусу, завжди зі словом; `neutral` — ознака без статусу (тип клієнта, мова) |
@@ -143,10 +155,15 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 | Іконки (`icons.tsx`) | `SlotsIcon`, `ClientsIcon`, `HoldsIcon`, `ScheduleIcon`, `SignOutIcon`, `AddIcon`, `BackIcon`, `PreviousIcon`, `NextIcon`, `AlertIcon`, `SavedIcon`, `TimeIcon`, `ClientIcon` | лінійні іконки `lucide-react`, 16px, товщина 1.9, `aria-hidden`; лише цей набір і завжди поруч із підписом — сенс несе текст |
 
 Компоненти застосунку (`AppNav` — знак і назва, розділи ролі з іконками, аватар з ім'ям і роллю, «Sign out»;
-`AuthShell` — вхід (з призначенням продукту) і «доступу ще немає» (лише знак і назва); назва й призначення — `PRODUCT`
-у `src/lib/product.ts`; `ErrorMessage`; `StatusBadge`, що перетворює статус на варіант `Badge`;
+`AuthShell` — «доступу ще немає» (лише знак і назва над карткою); вхід — власний макет сторінки `/login` (панель продукту
+з призначенням і трьома розділами з іконками, форма з `SubmitButton` «Signing in…»); назва й призначення — `PRODUCT`
+у `src/lib/product.ts`; `SlotEvent` — `CalendarEvent` слоту: час (у тижні), клієнт або «Free», `HeldUntil`, `StatusBadge`
+і дія; `HeldUntil` — «Held until <дата> <час>» з `TimeIcon` (дата й час не рвуться всередині); `WeekCalendar` — тиждень
+пн–нд сіткою «день × час» у `Card`: від `sm` розділи днів і списки — `display: contents`, клітинки стають у сітку
+змінними `--col`/`--row`; `ErrorMessage`; `StatusBadge`, що перетворює статус на варіант `Badge`;
 `ClientCardForm`; `NewClientForm` — поле звернення в `Card` «Draft from a client's request» над `ClientCardForm`,
-кнопка `secondary` «Draft card» (головна дія лишається «Create client»), повідомлення чернетки — `Alert` між ними;
+кнопка `secondary` «Draft card» (головна дія лишається «Create client»), повідомлення чернетки — `Alert` під полем
+звернення (між ним і формою в порядку Tab); від `lg` — звернення ліворуч, форма картки праворуч;
 `InsuranceCard` — рядок «Insurance: <статус>» і для admin та scheduler позначка трьома `Choice`; `SubmitButton` — кнопка серверної форми зі станом надсилання) — у `src/app/_components/` і складаються з компонентів `ui` без власних кольорів.
 
 ## 6. Стани
@@ -163,9 +180,9 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 | Відмова в доступі | сторінка лише з `PageHeader` і `Alert`, без даних | «You don't have access to this client.» (AC-CARD-05), «Only schedulers and admins can create client cards.» (AC-CARD-06) |
 | Без ролі | `AuthShell` з повідомленням як `h1`, без навігації й даних | «Your account has no access yet. Contact an administrator.» (AC-CARD-11) |
 | Не увійшов | перенаправлення на сторінку входу | — (AC-CARD-07) |
-| Завантаження | сторінки рендеряться на сервері; окремого індикатора немає; форма під час надсилання — текст кнопки «Creating…» | — |
+| Завантаження | сторінки рендеряться на сервері; окремого індикатора немає; форма під час надсилання — текст кнопки «Creating…», «Signing in…», «Holding…» | — |
 | Успіх | повернення на ту саму сторінку з новим рядком у списку (чи перехід на нову картку); окремого повідомлення немає, крім тих, що є в AC: `Alert variant="success"` над формою | «Insurance status saved.» (AC-INS-02) |
-| Чернетка з тексту звернення | `Alert` над формою картки: готова — `success`; неповна, відмова, помічник недоступний — `error`; без чернетки форма не змінюється; кнопка під час запиту — «Drafting…» | «Draft ready. Check the fields and create the card.» (AC-INTAKE-01), «The assistant is unavailable right now. Fill in the form manually.» (AC-INTAKE-08) |
+| Чернетка з тексту звернення | `Alert` під полем звернення (від `lg` — ліворуч від форми картки): готова — `success`; неповна, відмова, помічник недоступний — `error`; без чернетки форма не змінюється; кнопка під час запиту — «Drafting…» | «Draft ready. Check the fields and create the card.» (AC-INTAKE-01), «The assistant is unavailable right now. Fill in the form manually.» (AC-INTAKE-08) |
 | Недоступна дія | кнопку не показуємо (не `disabled`) | — |
 
 ## 7. Доступність — мінімум
@@ -213,4 +230,5 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
   темної теми не було (`color-scheme: light`).
 - Візуальний цикл: кожна сторінка × роль × світла й темна тема й вузький екран (390px) — Playwright у Chrome проти
   локального Supabase; знахідки й виправлення — в описі PR. Розвиток DS (#18) — `docs/img/ws7-visual-*`; теплий
-  напрям — `docs/img/ws7-warm-before-*`, `docs/img/ws7-warm-after-*`.
+  напрям — `docs/img/ws7-warm-before-*`, `docs/img/ws7-warm-after-*`; календарі, вхід і нова картка (ADR 0011) —
+  `docs/img/ui-before-*`, `docs/img/ui-after-*`.

@@ -1,26 +1,27 @@
 import { AppNav } from "@/app/_components/app-nav";
 import { ErrorMessage } from "@/app/_components/error-message";
+import { SlotEvent } from "@/app/_components/slot-event";
 import { StaffPageRefusal } from "@/app/_components/staff-page-refusal";
-import { StatusBadge } from "@/app/_components/status-badge";
 import { SubmitButton } from "@/app/_components/submit-button";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { NextIcon, PreviousIcon, TimeIcon } from "@/components/ui/icons";
+import { NextIcon, PreviousIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { List, ListItem } from "@/components/ui/list";
+import { MonthCalendar } from "@/components/ui/month-calendar";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { requireRole } from "@/lib/auth/require-role";
 import { contactEmail, matchesClient } from "@/lib/scheduling/clients";
 import { slotsHref } from "@/lib/scheduling/links";
-import { daySlotsView, isHoldable } from "@/lib/scheduling/status";
+import { daySlotsView, isHoldable, slotStatus } from "@/lib/scheduling/status";
 import {
   formatDayStep,
-  formatPracticeDateTime,
+  formatMonthShort,
   formatPracticeTime,
+  formatWeekday,
   isPracticeDay,
-  practiceDayRange,
+  practiceMonth,
   practiceToday,
   shiftPracticeDay,
 } from "@/lib/scheduling/time";
@@ -28,8 +29,8 @@ import { staffPageRefusal } from "@/lib/scheduling/visibility";
 import { holdSlot } from "./actions";
 
 // Слоти терапевта на день зі статусами, клієнтом і «Held until»; «Hold» — лише для вільного слоту
-// (AC-HOLD-01–03, 07, 17, 18, 24, 32, 33). Правила утримання тримає база, сторінка лише показує. Терапевту — відмова
-// (AC-HOLD-44).
+// (AC-HOLD-01–03, 07, 17, 18, 24, 32, 33). День обирають календарем місяця (крапка — у дні є вільний слот), слоти дня —
+// календарем дня з часом ліворуч. Правила утримання тримає база, сторінка лише показує. Терапевту — відмова (AC-HOLD-44).
 export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
   const { supabase, role, name } = await requireRole();
   const refusal = staffPageRefusal(role);
@@ -37,7 +38,9 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
 
   const params = await searchParams;
   const now = new Date();
-  const day = isPracticeDay(params.day) ? params.day : practiceToday(now);
+  const today = practiceToday(now);
+  const day = isPracticeDay(params.day) ? params.day : today;
+  const month = practiceMonth(day);
 
   const [{ data: therapists, error: therapistsError }, { data: clients, error: clientsError }] = await Promise.all([
     supabase.from("profiles").select("id, full_name, email").eq("role", "therapist").order("full_name"),
@@ -51,20 +54,25 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
   const clientQuery = typeof params.client === "string" ? params.client : "";
   const foundClients = clients.filter((c) => matchesClient(c, clientQuery));
 
-  const { start, end } = practiceDayRange(day);
+  // Слоти всієї сітки місяця одним запитом (≈ 200 рядків на терапевта): крапки вільних днів і слоти обраного дня.
   const { data: slots, error: slotsError } = therapist
     ? await supabase
         .from("slots")
         .select("id, starts_at, ends_at, holds(id, confirmed_at, expires_at, clients(full_name, email))")
         .eq("therapist_id", therapist.id)
-        .gte("starts_at", start.toISOString())
-        .lt("starts_at", end.toISOString())
+        .gte("starts_at", month.start.toISOString())
+        .lt("starts_at", month.end.toISOString())
         .order("starts_at")
     : { data: [], error: null };
   if (slotsError) throw new Error(slotsError.message);
-  const view = daySlotsView(slots, now);
+  const slotDay = (slot: { starts_at: string }) => practiceToday(new Date(slot.starts_at));
+  const freeDays = new Set(slots.filter((s) => isHoldable(slotStatus(s, now))).map(slotDay));
+  const view = daySlotsView(
+    slots.filter((s) => slotDay(s) === day),
+    now,
+  );
 
-  // Кроки днями — звичайні посилання на ту саму сторінку з ?day= (і обраним терапевтом).
+  // Кроки днями й місяцями — звичайні посилання на ту саму сторінку з ?day= (і обраним терапевтом та пошуком).
   const dayHref = (d: string) => slotsHref(therapist?.id, d, clientQuery);
   const previous = shiftPracticeDay(day, -1);
   const next = shiftPracticeDay(day, 1);
@@ -76,114 +84,127 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
         <PageHeader title="Slots" description="A therapist's day: free, held and confirmed slots." />
         <ErrorMessage code={params.error} />
 
-        <Card>
-          <form className="grid items-end gap-4 sm:grid-cols-[minmax(0,20rem)_minmax(0,14rem)_minmax(0,14rem)_auto] sm:justify-start">
-            <Label>
-              Therapist
-              <Select name="therapist" defaultValue={therapist?.id}>
-                {therapists.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.full_name ?? t.email}
-                  </option>
-                ))}
-              </Select>
-            </Label>
-            <Label>
-              Day
-              <Input name="day" type="date" defaultValue={day} required />
-            </Label>
-            <Label>
-              Find client
-              <Input name="client" type="search" autoComplete="off" defaultValue={clientQuery} placeholder="Name or email" />
-            </Label>
-            <Button type="submit" variant="secondary">
-              Show
-            </Button>
-          </form>
-        </Card>
-
-        <section className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="day-slots" className="text-lg font-semibold tabular-nums">
-              {therapist ? `${therapist.full_name ?? therapist.email} — ${day}` : day}
-            </h2>
-            <nav aria-label="Days" className="flex items-center gap-1">
-              <ButtonLink href={dayHref(previous)} variant="ghost" size="sm" aria-label={`Previous day, ${formatDayStep(previous)}`}>
-                <PreviousIcon />
-                {formatDayStep(previous)}
-              </ButtonLink>
-              <ButtonLink href={dayHref(next)} variant="ghost" size="sm" aria-label={`Next day, ${formatDayStep(next)}`}>
-                {formatDayStep(next)}
-                <NextIcon />
-              </ButtonLink>
-            </nav>
+        <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
+          <div className="flex flex-col gap-6">
+            <Card>
+              <form className="flex flex-col gap-4">
+                <input type="hidden" name="day" value={day} />
+                <Label>
+                  Therapist
+                  <Select name="therapist" defaultValue={therapist?.id}>
+                    {therapists.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.full_name ?? t.email}
+                      </option>
+                    ))}
+                  </Select>
+                </Label>
+                <Label>
+                  Find client
+                  <Input
+                    name="client"
+                    type="search"
+                    autoComplete="off"
+                    defaultValue={clientQuery}
+                    placeholder="Name or email"
+                  />
+                </Label>
+                <Button type="submit" variant="secondary">
+                  Show
+                </Button>
+              </form>
+            </Card>
+            <Card>
+              <MonthCalendar
+                label={month.label}
+                weeks={month.weeks}
+                selected={day}
+                today={today}
+                marked={freeDays}
+                markLabel="free slots"
+                href={dayHref}
+                previous={{ href: dayHref(month.previous), label: formatMonthShort(month.previous) }}
+                next={{ href: dayHref(month.next), label: formatMonthShort(month.next) }}
+              />
+            </Card>
           </div>
-          {view.message && <p className="text-sm text-muted-foreground">{view.message}</p>}
-          {view.slots.length > 0 && (
-            <List aria-labelledby="day-slots">
-              {view.slots.map((slot) => (
-                <ListItem key={slot.id}>
-                  <span className="flex w-20 shrink-0 flex-col tabular-nums">
-                    <span className="text-lg font-semibold">{formatPracticeTime(new Date(slot.starts_at))}</span>
-                    <span className="text-xs text-muted-foreground">–{formatPracticeTime(new Date(slot.ends_at))}</span>
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    {slot.hold?.clients ? (
-                      <span className="font-medium">{slot.hold.clients.full_name}</span>
-                    ) : (
-                      slot.status === "free" && <span className="text-muted-foreground">Free</span>
-                    )}
-                    {slot.status === "Held" && slot.hold && (
-                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                        <TimeIcon />
-                        <span>
-                          Held until{" "}
-                          <span className="whitespace-nowrap">{formatPracticeDateTime(new Date(slot.hold.expires_at))}</span>
+
+          <section aria-labelledby="day-slots day-therapist" className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col">
+                <h2 id="day-slots" className="text-lg font-semibold tabular-nums">
+                  {formatWeekday(day)} {day}
+                </h2>
+                {therapist && (
+                  <p id="day-therapist" className="text-sm text-muted-foreground">
+                    {therapist.full_name ?? therapist.email}
+                  </p>
+                )}
+              </div>
+              <nav aria-label="Days" className="flex items-center gap-1">
+                <ButtonLink href={dayHref(previous)} variant="ghost" size="sm" aria-label={`Previous day, ${formatDayStep(previous)}`}>
+                  <PreviousIcon />
+                  {formatDayStep(previous)}
+                </ButtonLink>
+                {day !== today && (
+                  <ButtonLink href={dayHref(today)} variant="ghost" size="sm">
+                    Today
+                  </ButtonLink>
+                )}
+                <ButtonLink href={dayHref(next)} variant="ghost" size="sm" aria-label={`Next day, ${formatDayStep(next)}`}>
+                  {formatDayStep(next)}
+                  <NextIcon />
+                </ButtonLink>
+              </nav>
+            </div>
+            {view.message && <p className="text-sm text-muted-foreground">{view.message}</p>}
+            {view.slots.length > 0 && (
+              <Card>
+                <ol role="list" aria-labelledby="day-slots day-therapist" className="flex flex-col gap-2">
+                  {view.slots.map((slot) => {
+                    const start = formatPracticeTime(new Date(slot.starts_at));
+                    return (
+                      <li key={slot.id} className="flex flex-col gap-1 sm:flex-row sm:gap-3">
+                        <span className="flex shrink-0 items-baseline gap-2 tabular-nums sm:w-20 sm:flex-col sm:gap-0 sm:pt-1">
+                          <span className="text-lg font-semibold">{start}</span>
+                          <span className="text-xs text-muted-foreground">–{formatPracticeTime(new Date(slot.ends_at))}</span>
                         </span>
-                      </span>
-                    )}
-                  </span>
-                  {slot.status !== "free" && <StatusBadge status={slot.status} />}
-                  {therapist && isHoldable(slot.status) && foundClients.length > 0 && (
-                    <form action={holdSlot} className="flex w-full items-center gap-2 sm:w-auto">
-                      <input type="hidden" name="slot_id" value={slot.id} />
-                      <input type="hidden" name="therapist" value={therapist.id} />
-                      <input type="hidden" name="day" value={day} />
-                      <input type="hidden" name="client" value={clientQuery} />
-                      <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
-                        <Select
-                          size="sm"
-                          name="client_id"
-                          aria-label={`Client for ${formatPracticeTime(new Date(slot.starts_at))}`}
-                          defaultValue=""
-                          required
-                        >
-                          {/* Без клієнта за замовчуванням: помилковий клік не утримає слот на 24 години. */}
-                          <option value="" disabled>
-                            Choose a client
-                          </option>
-                          {foundClients.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.full_name} — {contactEmail(c)}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-                      <SubmitButton
-                        variant="secondary"
-                        size="sm"
-                        pendingLabel="Holding…"
-                        aria-label={`Hold ${formatPracticeTime(new Date(slot.starts_at))}`}
-                      >
-                        Hold
-                      </SubmitButton>
-                    </form>
-                  )}
-                </ListItem>
-              ))}
-            </List>
-          )}
-        </section>
+                        <div className="min-w-0 flex-1">
+                          <SlotEvent status={slot.status} clientName={slot.hold?.clients?.full_name} expiresAt={slot.hold?.expires_at}>
+                            {therapist && isHoldable(slot.status) && foundClients.length > 0 && (
+                              <form action={holdSlot} className="flex w-full items-center gap-2 sm:w-auto">
+                                <input type="hidden" name="slot_id" value={slot.id} />
+                                <input type="hidden" name="therapist" value={therapist.id} />
+                                <input type="hidden" name="day" value={day} />
+                                <input type="hidden" name="client" value={clientQuery} />
+                                <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
+                                  <Select size="sm" name="client_id" aria-label={`Client for ${start}`} defaultValue="" required>
+                                    {/* Без клієнта за замовчуванням: помилковий клік не утримає слот на 24 години. */}
+                                    <option value="" disabled>
+                                      Choose a client
+                                    </option>
+                                    {foundClients.map((c) => (
+                                      <option key={c.id} value={c.id}>
+                                        {c.full_name} — {contactEmail(c)}
+                                      </option>
+                                    ))}
+                                  </Select>
+                                </div>
+                                <SubmitButton variant="secondary" size="sm" pendingLabel="Holding…" aria-label={`Hold ${start}`}>
+                                  Hold
+                                </SubmitButton>
+                              </form>
+                            )}
+                          </SlotEvent>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </Card>
+            )}
+          </section>
+        </div>
       </main>
     </>
   );

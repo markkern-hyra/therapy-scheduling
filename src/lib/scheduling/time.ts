@@ -72,6 +72,13 @@ export function formatDayStep(day: string): string {
   return `${p.weekday} ${p.day}`;
 }
 
+const weekdayName = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" });
+
+// «Tuesday» — день тижня в заголовку дня на сторінці слотів.
+export function formatWeekday(day: string): string {
+  return weekdayName.format(new Date(`${day}T00:00:00Z`));
+}
+
 // Межі дня `day` («РРРР-ММ-ДД») за LA: [start, end).
 export function practiceDayRange(day: string): { start: Date; end: Date } {
   return { start: practiceMidnight(day), end: practiceMidnight(shiftPracticeDay(day, 1)) };
@@ -86,5 +93,37 @@ export function practiceWeek(day: string): { monday: string; sunday: string; sta
     sunday: shiftPracticeDay(monday, 6),
     start: practiceMidnight(monday),
     end: practiceMidnight(shiftPracticeDay(monday, 7)),
+  };
+}
+
+const monthName = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" });
+const monthShort = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short" });
+
+// «Nov» — підпис кроку місяцями в календарі слотів.
+export function formatMonthShort(day: string): string {
+  return monthShort.format(new Date(`${day}T00:00:00Z`));
+}
+
+// Місяць дня `day` для календаря слотів: повні тижні пн–нд (з днями сусідніх місяців по краях), межі сітки [start, end)
+// за LA і перші числа сусідніх місяців для кроків місяцями.
+export function practiceMonth(day: string) {
+  const first = `${day.slice(0, 8)}01`;
+  const next = new Date(`${first}T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const nextFirst = next.toISOString().slice(0, 10);
+  const previous = new Date(`${first}T00:00:00Z`);
+  previous.setUTCMonth(previous.getUTCMonth() - 1);
+
+  const weeks: string[][] = [];
+  for (let monday = practiceWeek(first).monday; monday < nextFirst; monday = shiftPracticeDay(monday, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, i) => shiftPracticeDay(monday, i)));
+  }
+  return {
+    label: monthName.format(new Date(`${first}T00:00:00Z`)),
+    weeks,
+    previous: previous.toISOString().slice(0, 10),
+    next: nextFirst,
+    start: practiceMidnight(weeks[0][0]),
+    end: practiceMidnight(shiftPracticeDay(weeks.at(-1)![6], 1)),
   };
 }

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   formatDayStep,
   formatPracticeDateTime,
+  formatMonthShort,
+  formatWeekday,
   formatPracticeTime,
   isPracticeDay,
   practiceDayRange,
   practiceToday,
-  shiftPracticeDay, practiceWeek, } from "@/lib/scheduling/time";
+  shiftPracticeDay, practiceWeek, practiceMonth, } from "@/lib/scheduling/time";
 
 describe("time: часовий пояс практики America/Los_Angeles", () => {
   it("показує дату й час у форматі РРРР-ММ-ДД ГГ:ХХ за LA", () => {
@@ -86,5 +88,34 @@ describe("тиждень у часовому поясі практики", () =>
   it("AC-HOLD-31: наступний тиждень — 2026-11-09 – 2026-11-15", () => {
     const next = practiceWeek(shiftPracticeDay(practiceWeek("2026-11-04").monday, 7));
     expect([next.monday, next.sunday]).toEqual(["2026-11-09", "2026-11-15"]);
+  });
+});
+
+describe("місяць у календарі слотів", () => {
+  it("сітка місяця — повні тижні пн–нд, межі за LA, сусідні місяці — з першого числа", () => {
+    const month = practiceMonth("2026-12-15");
+    expect(month.label).toBe("December 2026");
+    expect(month.weeks).toHaveLength(5);
+    expect(month.weeks.every((week) => week.length === 7)).toBe(true);
+    expect([month.weeks[0][0], month.weeks[4][6]]).toEqual(["2026-11-30", "2027-01-03"]);
+    expect([month.previous, month.next]).toEqual(["2026-11-01", "2027-01-01"]);
+    expect(month.start.toISOString()).toBe("2026-11-30T08:00:00.000Z");
+    expect(month.end.toISOString()).toBe("2027-01-04T08:00:00.000Z");
+  });
+
+  it("місяць, що починається в понеділок і закінчується в неділю, — рівно 4 тижні", () => {
+    const month = practiceMonth("2027-02-01");
+    expect(month.weeks).toHaveLength(4);
+    expect([month.weeks[0][0], month.weeks[3][6]]).toEqual(["2027-02-01", "2027-02-28"]);
+  });
+
+  it("назва дня тижня для заголовка дня", () => {
+    expect(formatWeekday("2026-12-01")).toBe("Tuesday");
+    expect(formatWeekday("2026-11-29")).toBe("Sunday");
+  });
+
+  it("коротка назва місяця для кроків місяцями", () => {
+    expect(formatMonthShort("2026-11-01")).toBe("Nov");
+    expect(formatMonthShort("2027-01-01")).toBe("Jan");
   });
 });

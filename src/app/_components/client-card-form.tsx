@@ -35,7 +35,7 @@ export function ClientCardForm({ today, initial = {} }: { today: string; initial
 
   return (
     // noValidate: порожні й некоректні поля відхиляє дія, і планувальник бачить текст PM, а не підказку браузера.
-    <form key={JSON.stringify(v)} action={action} noValidate className="flex max-w-xl flex-col gap-6">
+    <form key={JSON.stringify(v)} action={action} noValidate className="flex flex-col gap-6">
       {message && <Alert>{message}</Alert>}
       <Card title="Client">
         <fieldset className="flex flex-col gap-1" {...invalid("kind")}>
