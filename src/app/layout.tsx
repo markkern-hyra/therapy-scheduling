@@ -10,7 +10,8 @@ const figtree = Figtree({
 });
 
 export const metadata: Metadata = {
-  title: PRODUCT.name,
+  // Назва сторінки першою: кілька вкладок застосунку розрізняються.
+  title: { default: PRODUCT.name, template: `%s · ${PRODUCT.name}` },
   description: PRODUCT.tagline,
 };
 

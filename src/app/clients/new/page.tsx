@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AppNav } from "@/app/_components/app-nav";
 import { NewClientForm } from "@/app/_components/new-client-form";
 import { Alert } from "@/components/ui/alert";
@@ -6,6 +7,8 @@ import { requireRole } from "@/lib/auth/require-role";
 import { canCreateCards } from "@/lib/scheduling/clients";
 import { MESSAGES } from "@/lib/scheduling/messages";
 import { practiceToday } from "@/lib/scheduling/time";
+
+export const metadata: Metadata = { title: "New client" };
 
 // Форма нової картки з анкети (AC-CARD-01–03) і чернетка з тексту звернення над нею (AC-INTAKE-01…08). Терапевт за
 // прямим посиланням бачить лише відмову, без форми й поля звернення (AC-CARD-06, AC-INTAKE-09; варіант A питання
@@ -20,7 +23,7 @@ export default async function NewClientPage() {
   return (
     <>
       <AppNav role={role} name={name} />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-8">
+      <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-6 py-8">
         <PageHeader
           title="New client"
           description="A client card from the intake form."

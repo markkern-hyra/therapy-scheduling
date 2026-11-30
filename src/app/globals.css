@@ -58,6 +58,8 @@
 
 @theme inline {
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  /* Ширина колонки вмісту (шапка, смуга, сторінки) — max-w-page; ADR 0011: 1536px, на типових екранах — уся ширина. */
+  --container-page: 96rem;
   --radius-sm: 8px;
   --radius-md: 12px;
   --shadow-card: var(--card-shadow);

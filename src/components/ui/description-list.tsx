@@ -8,14 +8,24 @@ export type Description = {
   muted?: boolean;
 };
 
-// Пари «підпис — значення» (<dl>) сіткою: підпис над значенням, 1–3 колонки за шириною.
-export function DescriptionList({ items }: { items: Description[] }) {
+const LAYOUTS = {
+  // Дані картки: 1–3 колонки за шириною, значення — text-base font-medium.
+  card: { dl: "grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3", pair: "gap-1", dt: "text-sm", dd: "text-base", strong: "font-medium" },
+  // У рядку списку (клієнти, утримання): три рівні колонки, тож значення стоять стовпцями від рядка до рядка; до lg —
+  // на всю ширину рядка під іменем. wrap-anywhere — довге значення без пробілів (email терапевта) переноситься в межах
+  // своєї колонки, а не налазить на сусідню.
+  row: { dl: "grid w-full grid-cols-3 gap-4 text-sm lg:w-md", pair: "", dt: "text-xs", dd: "wrap-anywhere", strong: "" },
+};
+
+// Пари «підпис — значення» (<dl>): підпис над значенням.
+export function DescriptionList({ items, layout = "card" }: { items: Description[]; layout?: keyof typeof LAYOUTS }) {
+  const l = LAYOUTS[layout];
   return (
-    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+    <dl className={l.dl}>
       {items.map((item) => (
-        <div key={item.term} className="flex flex-col gap-1">
-          <dt className="text-sm text-muted-foreground">{item.term}</dt>
-          <dd className={`text-base ${item.muted ? "text-muted-foreground" : "font-medium"} ${item.numeric ? "tabular-nums" : ""}`}>
+        <div key={item.term} className={`flex flex-col ${l.pair}`}>
+          <dt className={`${l.dt} text-muted-foreground`}>{item.term}</dt>
+          <dd className={`${l.dd} ${item.muted ? "text-muted-foreground" : l.strong} ${item.numeric ? "tabular-nums" : ""}`}>
             {item.detail}
           </dd>
         </div>

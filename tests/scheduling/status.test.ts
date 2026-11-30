@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daySlotsView, holdStatus, isHoldable, slotStatus } from "@/lib/scheduling/status";
+import { daySlotsView, holdStatus, isHoldable, monthSlotsView, slotStatus } from "@/lib/scheduling/status";
 
 type Hold = { confirmed_at: string | null; expires_at: string };
 const slot = (startsAt: string, holds: Hold[] = []) => ({ id: startsAt, starts_at: startsAt, holds });
@@ -99,5 +99,35 @@ describe("status: слоти дня", () => {
     const active = held("2026-11-04T17:00:00Z");
     const [view] = daySlotsView([slot("2026-11-05T18:00:00Z", [held("2026-11-03T10:00:00Z"), active])], now).slots;
     expect(view.hold).toBe(active);
+  });
+});
+
+describe("status: обраний день із сітки місяця (/slots)", () => {
+  const now = new Date("2026-11-05T17:00:00Z"); // четвер 2026-11-05 09:00 за LA
+
+  it("AC-HOLD-24: у місяці є слоти, а в обраного дня — жодного: лише повідомлення і жодного слоту; день — за датою LA", () => {
+    const month = [
+      slot("2026-11-07T07:30:00Z"), // п'ятниця 2026-11-06 23:30 за LA — не субота, хоч за UTC уже 07-ме
+      slot("2026-11-09T18:00:00Z"),
+    ];
+    const view = monthSlotsView(month, "2026-11-07", now);
+    expect({ message: view.message, slots: view.slots }).toEqual({ message: "No free slots on this day.", slots: [] });
+    expect(monthSlotsView(month, "2026-11-06", now).slots.map((s) => s.starts_at)).toEqual(["2026-11-07T07:30:00Z"]);
+  });
+
+  it("AC-HOLD-33: вільним позначено лише день із вільним слотом — «Past», «Held» і «Confirmed» не рахуються", () => {
+    const view = monthSlotsView(
+      [
+        slot("2026-11-05T16:00:00Z"), // уже почався — «Past»
+        slot("2026-11-10T18:00:00Z", [held("2026-11-10T10:00:00Z")]), // окремий день: «Held» не зробить його вільним
+        slot("2026-11-09T18:00:00Z", [confirmed("2026-11-04T16:00:00Z")]),
+        slot("2026-11-07T07:30:00Z"), // вільний, 2026-11-06 23:30 за LA
+      ],
+      "2026-11-05",
+      now,
+    );
+    expect([...view.freeDays]).toEqual(["2026-11-06"]);
+    expect(view.message).toBe("No free slots on this day.");
+    expect(view.slots.map((s) => s.status)).toEqual(["Past"]);
   });
 });

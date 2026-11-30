@@ -2,6 +2,7 @@ import { setInsuranceStatus } from "@/app/clients/actions";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { Choice } from "@/components/ui/choice";
+import { ClearNotice } from "./clear-notice";
 import { ErrorMessage } from "./error-message";
 import { INSURANCE_STATUSES, insuranceLine } from "@/lib/scheduling/insurance";
 import { MESSAGES } from "@/lib/scheduling/messages";
@@ -29,7 +30,13 @@ export function InsuranceCard({
   const status = insurance?.status ?? null;
   return (
     <Card title="Insurance">
-      {canMark && notice === "INSURANCE_SAVED" && <Alert variant="success">{MESSAGES.INSURANCE_SAVED}</Alert>}
+      {canMark && notice === "INSURANCE_SAVED" && (
+        // Повідомлення — про збережений вибір: щойно обрано інший статус (не data-saved), ховаємо, без JS.
+        <div className="[&:has(~form_input:checked:not([data-saved]))]:hidden">
+          <Alert variant="success">{MESSAGES.INSURANCE_SAVED}</Alert>
+          <ClearNotice />
+        </div>
+      )}
       {canMark && <ErrorMessage code={error} />}
       <p className="text-base font-medium">{insuranceLine(status)}</p>
       {canMark && (
@@ -39,7 +46,14 @@ export function InsuranceCard({
             <legend className="mb-1 text-sm font-medium">Insurance status</legend>
             <div className="grid gap-2 sm:grid-cols-3">
               {INSURANCE_STATUSES.map((s) => (
-                <Choice key={s.value} name="status" value={s.value} defaultChecked={status === s.value} required>
+                <Choice
+                  key={s.value}
+                  name="status"
+                  value={s.value}
+                  defaultChecked={status === s.value}
+                  data-saved={status === s.value || undefined}
+                  required
+                >
                   {s.label}
                 </Choice>
               ))}

@@ -13,7 +13,7 @@ const VARIANTS = {
 export function Badge({ variant, children }: { variant: keyof typeof VARIANTS; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${VARIANTS[variant]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${VARIANTS[variant]}`}
     >
       {children}
     </span>

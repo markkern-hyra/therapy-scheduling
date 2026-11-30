@@ -24,7 +24,7 @@ export function PageHeader({
       {back && (
         <Link
           href={back.href}
-          className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex h-11 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground sm:h-8"
         >
           <BackIcon />
           {back.label}
