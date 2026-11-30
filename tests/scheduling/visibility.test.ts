@@ -100,6 +100,7 @@ describe("тиждень терапевта", () => {
     client_name: over.client_name ?? null,
   });
   const NOW = new Date("2026-11-04T20:00:00Z"); // середа 2026-11-04 12:00 за LA
+  const MONDAY = "2026-11-02";
 
   it("AC-HOLD-30: тиждень за днями — статуси «Confirmed», «Held» і вільні за часом", () => {
     const week = therapistWeek(
@@ -110,6 +111,7 @@ describe("тиждень терапевта", () => {
         slot("2026-11-06T20:00:00Z"),
       ],
       NOW,
+      MONDAY,
     );
     expect(week.flatMap((d) => d.slots.map((s) => [s.starts_at, s.status]))).toEqual([
       ["2026-11-02T18:00:00Z", "Confirmed"],
@@ -117,16 +119,18 @@ describe("тиждень терапевта", () => {
       ["2026-11-06T19:00:00Z", "free"],
       ["2026-11-06T20:00:00Z", "free"],
     ]);
-    expect(week.map((d) => d.day)).toEqual(["2026-11-02", "2026-11-06"]);
+    // Усі сім днів пн–нд, і дні без слотів теж — сітка тижня показує кожен день.
+    expect(week.map((d) => d.day)).toEqual(["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"]);
+    expect(week.map((d) => d.slots.length)).toEqual([1, 0, 0, 0, 3, 0, 0]);
   });
 
   it("AC-HOLD-21: слот без утримання, що вже почався, — «Past», а ще не почався — вільний", () => {
-    const week = therapistWeek([slot("2026-11-04T18:00:00Z"), slot("2026-11-05T18:00:00Z")], NOW);
+    const week = therapistWeek([slot("2026-11-04T18:00:00Z"), slot("2026-11-05T18:00:00Z")], NOW, MONDAY);
     expect(week.flatMap((d) => d.slots.map((s) => s.status))).toEqual(["Past", "free"]);
   });
 
   it("AC-HOLD-22: утримання, слот якого почався, лишається «Held» до прострочення", () => {
-    const week = therapistWeek([slot("2026-11-04T18:00:00Z", { expires_at: "2026-11-05T20:00:00Z", client_name: "client1" })], NOW);
-    expect(week[0].slots[0].status).toBe("Held");
+    const week = therapistWeek([slot("2026-11-04T18:00:00Z", { expires_at: "2026-11-05T20:00:00Z", client_name: "client1" })], NOW, MONDAY);
+    expect(week.flatMap((d) => d.slots)[0].status).toBe("Held");
   });
 });

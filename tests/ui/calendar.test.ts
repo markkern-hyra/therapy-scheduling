@@ -34,7 +34,7 @@ describe("тиждень терапевта календарем", () => {
 });
 
 describe("місяць для вибору дня", () => {
-  it("обраний день — aria-current, день із вільним слотом названо для зчитувача, кроки місяцями з підписом", () => {
+  it("обраний день — aria-current=page, назва дня — видиме число й дата, вільний день і сьогодні названо, кроки місяцями з підписом", () => {
     const month = practiceMonth("2026-12-01");
     const html = renderToStaticMarkup(
       createElement(MonthCalendar, {
@@ -49,10 +49,16 @@ describe("місяць для вибору дня", () => {
         next: { href: "/slots?day=2027-01-01", label: "Jan" },
       }),
     );
-    expect(html).toMatch(/<a aria-current="date" aria-label="2026-12-01"[^>]*href="\/slots\?day=2026-12-01"/);
+    // Назва посилання = видиме число + для зчитувача дата, «free slots», «today».
+    const name = (day: string) => {
+      const link = new RegExp(`<a [^>]*href="/slots\\?day=${day}"[^>]*>(.*?)</a>`).exec(html)![1];
+      return link.replace(/<span aria-hidden="true"[^>]*><\/span>/g, "").replace(/<[^>]+>/g, "");
+    };
+    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/slots\?day=2026-12-01"/);
     expect(html.match(/aria-current=/g)).toHaveLength(1);
-    expect(html).toMatch(/aria-label="2026-12-02, free slots"/);
-    expect(html).toMatch(/aria-label="2026-11-30, today"/);
+    expect(name("2026-12-01")).toBe("1, 2026-12-01");
+    expect(name("2026-12-02")).toBe("2, 2026-12-02, free slots");
+    expect(name("2026-11-30")).toBe("30, 2026-11-30, today");
     expect(html).toMatch(/aria-label="Next month, Jan"[^>]*>.*?Jan/);
   });
 });

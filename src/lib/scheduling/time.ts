@@ -79,11 +79,6 @@ export function formatWeekday(day: string): string {
   return weekdayName.format(new Date(`${day}T00:00:00Z`));
 }
 
-// Межі дня `day` («РРРР-ММ-ДД») за LA: [start, end).
-export function practiceDayRange(day: string): { start: Date; end: Date } {
-  return { start: practiceMidnight(day), end: practiceMidnight(shiftPracticeDay(day, 1)) };
-}
-
 // Тиждень дня `day` за LA: понеділок–неділя, межі [start, end) у UTC (AC-HOLD-30).
 export function practiceWeek(day: string): { monday: string; sunday: string; start: Date; end: Date } {
   const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();

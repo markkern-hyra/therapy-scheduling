@@ -33,7 +33,7 @@
 | `card` / `card-foreground` | поверхні: картки, списки, поля, шапка | `oklch(1 0 0)` / `oklch(0.255 0.012 60)` | `oklch(0.215 0.007 70)` / `oklch(0.95 0.006 80)` | `bg-card`, `text-card-foreground` |
 | `primary` / `primary-foreground` | основна дія (одна на екран), посилання, знак продукту | `oklch(0.5 0.08 172)` / `oklch(0.985 0.003 90)` | `oklch(0.77 0.09 170)` / `oklch(0.2 0.03 175)` | `bg-primary`, `text-primary-foreground`, `text-primary` |
 | `primary-hover` | тло головної кнопки при наведенні | `oklch(0.45 0.075 172)` | `oklch(0.82 0.08 170)` | `hover:bg-primary-hover` (лише в `Button`) |
-| `primary-soft` | м'яке тло акценту: поточний розділ, ініціали, обраний `Choice`, коло іконки `LinkCard`, `Alert success` | `oklch(0.955 0.025 172)` | `oklch(0.3 0.04 172)` | `bg-primary-soft` (лише в `ui`) |
+| `primary-soft` | м'яке тло акценту: поточний розділ, ініціали, обраний `Choice`, коло іконки `LinkCard`, `Alert success`, панель входу (`FeaturePanel`), сьогодні в тижні (`DayHeading`) | `oklch(0.955 0.025 172)` | `oklch(0.3 0.04 172)` | `bg-primary-soft` (лише в `ui`) |
 | `muted` / `muted-foreground` | наведення, нейтральні бейджі, коло порожнього стану; підписи, «Not provided» | `oklch(0.955 0.006 75)` / `oklch(0.47 0.013 60)` | `oklch(0.26 0.008 70)` / `oklch(0.72 0.012 75)` | `bg-muted`, `text-muted-foreground` |
 | `destructive` / `destructive-soft` | текст і тло помилки (`Alert`) | `oklch(0.52 0.17 28)` / `oklch(0.965 0.016 25)` | `oklch(0.72 0.15 25)` / `oklch(0.27 0.04 25)` | `text-destructive`, `bg-destructive-soft` |
 | `border` | роздільники, рамки поверхонь | `oklch(0.905 0.007 75)` | `oklch(0.3 0.008 70)` | `border-border`, `divide-border` |
@@ -78,6 +78,7 @@
 | `muted-foreground` (опис розділу на панелі входу, день тижня сьогодні) на `primary-soft` | 6.1 | 5.4 | ≥ 4.5 |
 | `foreground` (клієнт у слоті «Held») на `status-held` | 13.6 | 10.6 | ≥ 4.5 |
 | `muted-foreground` («Held until» у слоті «Held») на `status-held` | 5.9 | 5.0 | ≥ 4.5 |
+| `muted-foreground` (час слоту в тижні) на `status-confirmed` | 5.7 | 5.0 | ≥ 4.5 |
 | `foreground` (клієнт у слоті «Confirmed») на `status-confirmed` | 13.1 | 10.7 | ≥ 4.5 |
 
 ## 3. Типографіка
@@ -105,7 +106,7 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 - Кроки Tailwind `1`, `2`, `3`, `4`, `6`, `8` (4–32px), інших немає (виняток — внутрішні відступи пігулки `Badge` у `ui`: `px-2.5 py-0.5 gap-1.5`). Рядок списку — `px-4 py-3`; між полями форми — `gap-4`; між секціями й бічні поля — `gap-6`, `px-6`; верх і низ сторінки — `py-8`;
   усередині `Card` — `p-6`.
 - Висота елементів керування одна: поле, `Select`, `Choice` і кнопка — `h-10` (40px; поле `px-3`, кнопка `px-4`), тож
-  поля й кнопка стоять в один ряд (фільтр на `/slots`); у рядку списку й у шапці — `h-8` (`Button` і `Select`
+  поля й кнопка стоять в один ряд (форма картки, вибір клієнта й «Hold» у слоті); у рядку списку й у шапці — `h-8` (`Button` і `Select`
   `size="sm"`, `NavLink`).
 - Розміри — не відступи, тож кроки вище до них не застосовні: висоти `h-8`/`h-10`, коло аватара й знак продукту
   `size-8`/`size-12`, крапка статусу `size-1.5`, коло іконки `size-10`, колонка часу слоту `w-20`, вибір клієнта в слоті `sm:w-56`, сітка підписів у рядку клієнта
@@ -122,7 +123,8 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
   `border`. Кнопки, поля й бейджі — без тіні.
 - Вузький екран (< 640px): розділи шапки — другим рядком; аватар у шапці — з `sm`, ім'я й роль видно з `md`, а вужче —
   лише для зчитувача екрана (`sr-only`); рядок списку переносить частини (підписи полів клієнта — під ім'ям до `lg`); слот
-  дня — час над блоком, дія слоту — на всю ширину; тиждень — дні стовпчиком без порожніх днів; панель входу схована;
+  дня — час над блоком, дія слоту — на всю ширину; тиждень до `lg` — дні стовпчиком без порожніх днів (вужча колонка тижня не
+  вміщує бейдж і дату); на `/slots` у DOM і на телефоні — фільтр, день, місяць; панель входу схована;
   горизонтальної прокрутки немає.
 
 ## 5. Компоненти й варіанти
@@ -142,7 +144,9 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 | `Card` | `title` | поверхня розділу: `card`, рамка, `shadow-card`, `p-6`; заголовок — `h2` |
 | `List` + `ListItem` | — | список рядків на поверхні з роздільниками — клієнти, утримання; `role="list"` (Safari прибирає семантику списку без `list-style`), `aria-labelledby` на заголовок, що його називає; рядок переносить частини на вузькому екрані |
 | `CalendarEvent` | `status`: `free`, `held`, `confirmed`, `past`; `layout`: `row`, `stack` | слот у календарі дня й тижня: вільний — пунктирна рамка `border` на `card`, «Held» / «Confirmed» — тло `status-held` / `status-confirmed`, «Past» — `muted`; текст `foreground`, статус завжди ще й словом (`StatusBadge` чи «Free»); `stack` — частини одна під одною (колонка тижня) |
-| `MonthCalendar` | — | вибір дня (`/slots`): `<table>` тижнів пн–нд з `aria-labelledby` на назву місяця; день — посилання з датою `РРРР-ММ-ДД` в `aria-label`; обраний — тло `primary` і `aria-current="date"`, сьогодні — рамка `primary` і «today» в `aria-label`, дні сусідніх місяців — `muted-foreground`; крапка `primary` — у дні є вільний слот («free slots» в `aria-label`); кроки місяцями «‹ Nov · Jan ›» (`ghost`, `aria-label` «Previous month, Nov») |
+| `MonthCalendar` | — | вибір дня (`/slots`): `<table>` тижнів пн–нд з `aria-labelledby` на назву місяця (id — від місяця); день — посилання, назва якого починається з видимого числа, далі для зчитувача (`sr-only`) — дата `РРРР-ММ-ДД`, «free slots», «today»; обраний — тло `primary` і `aria-current="page"`, сьогодні — рамка `primary`, дні сусідніх місяців — `muted-foreground`; крапка `primary` — у дні є вільний слот; кроки місяцями «‹ Nov · Jan ›» (`ghost`, `aria-label` «Previous month, Nov») |
+| `DayHeading` | — | заголовок дня в тижні (`h2`): день тижня `text-xs muted-foreground` і дата `РРРР-ММ-ДД` (`whitespace-nowrap`); сьогодні — тло `primary-soft`, текст `primary`, «today» для зчитувача |
+| `FeaturePanel` | — | панель продукту поруч із формою входу: знак і назва, головне речення `text-3xl font-bold`, розділи з іконкою в колі `card` (без тіні), примітка; тло `primary-soft`; показувати лише від `lg` вирішує сторінка |
 | `PageHeader` | `back`, `leading`, `description`, `actions` | верх кожної сторінки застосунку: шлях назад («‹ Clients»), ведучий аватар (картка клієнта), `h1`, підпис, дії праворуч (головна — одна) |
 | `DescriptionList` | `numeric`, `muted` у пункті | пари «підпис — значення» (`<dl>`) сіткою 1–3 колонки: дані картки клієнта; дата — `numeric`, відсутнє («Not provided») — `muted` |
 | `Badge` | `held`, `confirmed`, `muted` (з крапкою); `neutral` | статус — пігулка з крапкою кольору статусу, завжди зі словом; `neutral` — ознака без статусу (тип клієнта, мова) |
@@ -155,11 +159,11 @@ Figtree через `next/font` (`--font-sans`) — теплий гуманіст
 | Іконки (`icons.tsx`) | `SlotsIcon`, `ClientsIcon`, `HoldsIcon`, `ScheduleIcon`, `SignOutIcon`, `AddIcon`, `BackIcon`, `PreviousIcon`, `NextIcon`, `AlertIcon`, `SavedIcon`, `TimeIcon`, `ClientIcon` | лінійні іконки `lucide-react`, 16px, товщина 1.9, `aria-hidden`; лише цей набір і завжди поруч із підписом — сенс несе текст |
 
 Компоненти застосунку (`AppNav` — знак і назва, розділи ролі з іконками, аватар з ім'ям і роллю, «Sign out»;
-`AuthShell` — «доступу ще немає» (лише знак і назва над карткою); вхід — власний макет сторінки `/login` (панель продукту
-з призначенням і трьома розділами з іконками, форма з `SubmitButton` «Signing in…»); назва й призначення — `PRODUCT`
+`AuthShell` — «доступу ще немає» (лише знак і назва над карткою); вхід — власний макет сторінки `/login` (`FeaturePanel`
+від `lg` і форма з `SubmitButton` «Signing in…»); назва й призначення — `PRODUCT`
 у `src/lib/product.ts`; `SlotEvent` — `CalendarEvent` слоту: час (у тижні), клієнт або «Free», `HeldUntil`, `StatusBadge`
 і дія; `HeldUntil` — «Held until <дата> <час>» з `TimeIcon` (дата й час не рвуться всередині); `WeekCalendar` — тиждень
-пн–нд сіткою «день × час» у `Card`: від `sm` розділи днів і списки — `display: contents`, клітинки стають у сітку
+пн–нд сіткою «день × час» у `Card`: від `lg` обгортки днів і списки — `display: contents`, клітинки стають у сітку
 змінними `--col`/`--row`; `ErrorMessage`; `StatusBadge`, що перетворює статус на варіант `Badge`;
 `ClientCardForm`; `NewClientForm` — поле звернення в `Card` «Draft from a client's request» над `ClientCardForm`,
 кнопка `secondary` «Draft card» (головна дія лишається «Create client»), повідомлення чернетки — `Alert` під полем

@@ -1,15 +1,15 @@
-import type { ReactNode } from "react";
 import { ErrorMessage } from "@/app/_components/error-message";
 import { SubmitButton } from "@/app/_components/submit-button";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { Card } from "@/components/ui/card";
+import { FeaturePanel } from "@/components/ui/feature-panel";
 import { ClientsIcon, HoldsIcon, SlotsIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PRODUCT } from "@/lib/product";
 import { login } from "./actions";
 
-const FEATURES: { icon: ReactNode; title: string; description: string }[] = [
+const FEATURES = [
   { icon: <SlotsIcon />, title: "Slots", description: "Hold a therapist's free slot for a client for 24 hours." },
   { icon: <HoldsIcon />, title: "Holds", description: "Confirm a hold once the client agrees." },
   { icon: <ClientsIcon />, title: "Clients", description: "Client cards with intake details and insurance status." },
@@ -22,29 +22,20 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
   return (
     <main className="grid flex-1 lg:grid-cols-2">
-      <section aria-label={PRODUCT.name} className="hidden flex-col justify-between gap-8 bg-primary-soft p-8 lg:flex">
-        <div className="flex items-center gap-3 text-base font-semibold">
-          <BrandMark />
-          {PRODUCT.name}
-        </div>
-        <div className="flex max-w-md flex-col gap-8">
-          <p className="text-3xl font-bold tracking-tight text-foreground">{PRODUCT.tagline}</p>
-          <ul role="list" className="flex flex-col gap-4">
-            {FEATURES.map((f) => (
-              <li key={f.title} className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-primary shadow-card">
-                  {f.icon}
-                </span>
-                <span className="flex flex-col">
-                  <span className="font-semibold">{f.title}</span>
-                  <span className="text-sm text-muted-foreground">{f.description}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="text-sm text-muted-foreground">For practice staff. An administrator creates your account.</p>
-      </section>
+      <div className="hidden lg:flex">
+        <FeaturePanel
+          label={PRODUCT.name}
+          brand={
+            <>
+              <BrandMark />
+              {PRODUCT.name}
+            </>
+          }
+          headline={PRODUCT.tagline}
+          features={FEATURES}
+          note="For practice staff. An administrator creates your account."
+        />
+      </div>
 
       <div className="flex flex-col justify-center px-6 py-8">
         <div className="mx-auto flex w-full max-w-sm flex-col gap-6">

@@ -14,9 +14,10 @@ const WEEKDAYS = [
 
 type Step = { href: string; label: string };
 
-// Календар місяця для вибору дня: тижні пн–нд, обраний день — тло primary і aria-current="date", сьогодні — рамка
-// primary, дні сусідніх місяців приглушені. Крапка під числом — у дні є що зробити (marked, напр. вільний слот); її
-// сенс для зчитувача екрана — markLabel у назві посилання. Кроки місяцями — з підписом, не лише стрілкою.
+// Календар місяця для вибору дня: тижні пн–нд, обраний день — тло primary і aria-current="page" (посилання на показаний
+// день), сьогодні — рамка primary, дні сусідніх місяців приглушені. Крапка під числом — у дні є що зробити (marked, напр.
+// вільний слот). Назва посилання починається з видимого числа (голосове керування), далі для зчитувача — дата,
+// markLabel і «today». Кроки місяцями — з підписом, не лише стрілкою.
 export function MonthCalendar({
   label,
   weeks,
@@ -39,10 +40,11 @@ export function MonthCalendar({
   next: Step;
 }) {
   const month = selected.slice(0, 7);
+  const labelId = `month-${month}`;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="month-label" className="text-base font-semibold whitespace-nowrap">
+        <h2 id={labelId} className="text-base font-semibold whitespace-nowrap">
           {label}
         </h2>
         <nav aria-label="Months" className="flex items-center">
@@ -56,7 +58,7 @@ export function MonthCalendar({
           </ButtonLink>
         </nav>
       </div>
-      <table aria-labelledby="month-label" className="w-full table-fixed border-collapse text-sm">
+      <table aria-labelledby={labelId} className="w-full table-fixed border-collapse text-sm">
         <thead>
           <tr>
             {WEEKDAYS.map(([short, full]) => (
@@ -85,11 +87,13 @@ export function MonthCalendar({
                   <td key={day} className="p-1">
                     <Link
                       href={href(day)}
-                      aria-current={isSelected ? "date" : undefined}
-                      aria-label={[day, isMarked && markLabel, day === today && "today"].filter(Boolean).join(", ")}
+                      aria-current={isSelected ? "page" : undefined}
                       className={`flex h-8 flex-col items-center justify-center rounded-sm tabular-nums ${tone}`}
                     >
                       {Number(day.slice(8))}
+                      <span className="sr-only">
+                        {[day, isMarked && markLabel, day === today && "today"].filter(Boolean).map((part) => `, ${part}`)}
+                      </span>
                       <span
                         aria-hidden
                         className={`size-1 rounded-full ${isMarked ? (isSelected ? "bg-primary-foreground" : "bg-primary") : ""}`}

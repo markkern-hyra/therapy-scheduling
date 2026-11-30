@@ -23,11 +23,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
     p_to: week.end.toISOString(),
   });
   if (error) throw new Error(error.message);
-  const byDay = new Map(therapistWeek(data, now).map(({ day, slots }) => [day, slots]));
-  const days = Array.from({ length: 7 }, (_, i) => shiftPracticeDay(week.monday, i)).map((day) => ({
-    day,
-    slots: byDay.get(day) ?? [],
-  }));
+  const days = therapistWeek(data, now, week.monday);
   const thisWeek = practiceWeek(today).monday;
 
   return (
@@ -55,7 +51,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/schedul
             </nav>
           }
         />
-        {byDay.size === 0 ? (
+        {days.every(({ slots }) => slots.length === 0) ? (
           <EmptyState icon={<ScheduleIcon />}>No slots this week.</EmptyState>
         ) : (
           <WeekCalendar days={days} today={today} />

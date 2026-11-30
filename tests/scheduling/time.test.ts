@@ -6,7 +6,6 @@ import {
   formatWeekday,
   formatPracticeTime,
   isPracticeDay,
-  practiceDayRange,
   practiceToday,
   shiftPracticeDay, practiceWeek, practiceMonth, } from "@/lib/scheduling/time";
 
@@ -16,25 +15,14 @@ describe("time: часовий пояс практики America/Los_Angeles", (
     expect(formatPracticeDateTime(new Date("2026-10-26T16:05:00Z"))).toBe("2026-10-26 09:05");
   });
 
-  it("межі дня за LA — у UTC", () => {
-    expect(practiceDayRange("2026-11-03")).toEqual({
-      start: new Date("2026-11-03T08:00:00Z"),
-      end: new Date("2026-11-04T08:00:00Z"),
-    });
+  it("тиждень із переходом на зимовий час (2026-11-01) — на годину довший: межі за LA до й після переходу", () => {
+    const week = practiceWeek("2026-11-01");
+    expect([week.start, week.end]).toEqual([new Date("2026-10-26T07:00:00Z"), new Date("2026-11-02T08:00:00Z")]);
   });
 
-  it("день переходу на зимовий час триває 25 годин", () => {
-    expect(practiceDayRange("2026-11-01")).toEqual({
-      start: new Date("2026-11-01T07:00:00Z"),
-      end: new Date("2026-11-02T08:00:00Z"),
-    });
-  });
-
-  it("день переходу на літній час триває 23 години", () => {
-    expect(practiceDayRange("2026-03-08")).toEqual({
-      start: new Date("2026-03-08T08:00:00Z"),
-      end: new Date("2026-03-09T07:00:00Z"),
-    });
+  it("тиждень із переходом на літній час (2026-03-08) — на годину коротший", () => {
+    const week = practiceWeek("2026-03-08");
+    expect([week.start, week.end]).toEqual([new Date("2026-03-02T08:00:00Z"), new Date("2026-03-09T07:00:00Z")]);
   });
 
   it("сьогодні — дата за LA, а не за UTC", () => {

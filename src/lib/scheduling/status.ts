@@ -1,4 +1,5 @@
 import { MESSAGES } from "./messages";
+import { practiceToday } from "./time";
 
 // Статуси для показу; правила запису — у базі (тригер check_new_hold). Формула «активного» утримання та сама, що
 // private.is_active_hold: підтверджене або ще не прострочене (design.md, рішення 2).
@@ -36,4 +37,12 @@ export function daySlotsView<S extends { starts_at: string; holds?: Hold[] }>(sl
     .map((slot) => ({ ...slot, status: slotStatus(slot, now), hold: activeHold<SlotHold>(slot.holds, now) }));
   const message = withStatus.some((slot) => isHoldable(slot.status)) ? null : MESSAGES.NO_FREE_SLOTS;
   return { message, slots: withStatus };
+}
+
+// Обраний день із слотів сітки місяця (/slots): слоти дня — за датою LA, не UTC (AC-HOLD-18, 24, 33), і дні, у яких є
+// вільний слот, — для крапок календаря («Past», «Held», «Confirmed» вільними не рахуються, AC-HOLD-33).
+export function monthSlotsView<S extends { starts_at: string; holds?: Hold[] }>(slots: S[], day: string, now: Date) {
+  const dayOf = (slot: S) => practiceToday(new Date(slot.starts_at));
+  const freeDays = new Set(slots.filter((slot) => isHoldable(slotStatus(slot, now))).map(dayOf));
+  return { freeDays, ...daySlotsView(slots.filter((slot) => dayOf(slot) === day), now) };
 }

@@ -14,7 +14,7 @@ import { Select } from "@/components/ui/select";
 import { requireRole } from "@/lib/auth/require-role";
 import { contactEmail, matchesClient } from "@/lib/scheduling/clients";
 import { slotsHref } from "@/lib/scheduling/links";
-import { daySlotsView, isHoldable, slotStatus } from "@/lib/scheduling/status";
+import { isHoldable, monthSlotsView } from "@/lib/scheduling/status";
 import {
   formatDayStep,
   formatMonthShort,
@@ -65,12 +65,7 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
         .order("starts_at")
     : { data: [], error: null };
   if (slotsError) throw new Error(slotsError.message);
-  const slotDay = (slot: { starts_at: string }) => practiceToday(new Date(slot.starts_at));
-  const freeDays = new Set(slots.filter((s) => isHoldable(slotStatus(s, now))).map(slotDay));
-  const view = daySlotsView(
-    slots.filter((s) => slotDay(s) === day),
-    now,
-  );
+  const { freeDays, ...view } = monthSlotsView(slots, day, now);
 
   // Кроки днями й місяцями — звичайні посилання на ту саму сторінку з ?day= (і обраним терапевтом та пошуком).
   const dayHref = (d: string) => slotsHref(therapist?.id, d, clientQuery);
@@ -84,8 +79,10 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
         <PageHeader title="Slots" description="A therapist's day: free, held and confirmed slots." />
         <ErrorMessage code={params.error} />
 
-        <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
-          <div className="flex flex-col gap-6">
+        {/* В DOM: фільтр, день, місяць — Tab і телефон доходять до слотів дня раніше за 42 дні місяця; від lg місяць стає в
+            ліву колонку під фільтр. */}
+        <div className="grid items-start gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+          <div className="lg:col-start-1 lg:row-start-1">
             <Card>
               <form className="flex flex-col gap-4">
                 <input type="hidden" name="day" value={day} />
@@ -114,22 +111,8 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
                 </Button>
               </form>
             </Card>
-            <Card>
-              <MonthCalendar
-                label={month.label}
-                weeks={month.weeks}
-                selected={day}
-                today={today}
-                marked={freeDays}
-                markLabel="free slots"
-                href={dayHref}
-                previous={{ href: dayHref(month.previous), label: formatMonthShort(month.previous) }}
-                next={{ href: dayHref(month.next), label: formatMonthShort(month.next) }}
-              />
-            </Card>
           </div>
-
-          <section aria-labelledby="day-slots day-therapist" className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-col">
                 <h2 id="day-slots" className="text-lg font-semibold tabular-nums">
@@ -203,7 +186,22 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
                 </ol>
               </Card>
             )}
-          </section>
+          </div>
+          <div className="lg:col-start-1 lg:row-start-2">
+            <Card>
+              <MonthCalendar
+                label={month.label}
+                weeks={month.weeks}
+                selected={day}
+                today={today}
+                marked={freeDays}
+                markLabel="free slots"
+                href={dayHref}
+                previous={{ href: dayHref(month.previous), label: formatMonthShort(month.previous) }}
+                next={{ href: dayHref(month.next), label: formatMonthShort(month.next) }}
+              />
+            </Card>
+          </div>
         </div>
       </main>
     </>
