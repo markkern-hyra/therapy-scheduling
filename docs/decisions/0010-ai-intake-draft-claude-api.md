@@ -1,6 +1,6 @@
 # 0010. Чернетка картки з тексту звернення: Claude API (`@anthropic-ai/sdk`) + zod, ліміт запитів у базі
 
-- Статус: прийнято
+- Статус: замінено 0011 (2026-11-30)
 - Дата: 2026-11-18
 - AC: AC-INTAKE-01, AC-INTAKE-02, AC-INTAKE-03, AC-INTAKE-04, AC-INTAKE-05, AC-INTAKE-06, AC-INTAKE-07, AC-INTAKE-08,
   AC-INTAKE-09

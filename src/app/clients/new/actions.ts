@@ -1,6 +1,6 @@
 "use server";
 
-import { assistantClient } from "@/lib/ai/anthropic";
+import { assistantClient } from "@/lib/ai/openrouter";
 import { intakeMessage, intakeText, proposeIntakeDraft } from "@/lib/ai/intake-draft";
 import type { IntakeFormState } from "@/lib/ai/intake-form";
 import { instructsAssistant } from "@/lib/ai/prompts/intake";

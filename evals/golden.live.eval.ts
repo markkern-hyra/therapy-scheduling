@@ -1,15 +1,16 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import Anthropic from "@anthropic-ai/sdk";
 import { afterAll, describe, expect, it } from "vitest";
-import { INTAKE_MODEL, proposeIntakeDraft } from "@/lib/ai/intake-draft";
+import { INTAKE_MODEL, PRODUCT_MODELS, proposeIntakeDraft } from "@/lib/ai/intake-draft";
 import { INTAKE_PROMPT_VERSION } from "@/lib/ai/prompts/intake";
 import { type GoldenCase, type Recording, scoreCase } from "../tests/ai/golden-score";
 import casesJson from "../tests/fixtures/golden/cases.json";
 
-// `npm run eval` — ЖИВИЙ прогін 10 golden cases PM (вимога #36) на Claude API. Ніколи не в `npm test` і не в CI.
-// Будова — з materials/ai-feature набору курсу (koldovsky/2026-quitcode-10-ai-features-hw), постачальник — Claude API
-// (ADR 0010). Ключ — ANTHROPIC_API_KEY у .env.local (один на команду, бюджет $50): без ключа всі кейси пропускаються.
+// `npm run eval` — ЖИВИЙ прогін 10 golden cases PM (вимога #36) на ланцюжку безкоштовних моделей OpenRouter. Ніколи не
+// в `npm test` і не в CI. Будова — з materials/ai-feature набору курсу (koldovsky/2026-quitcode-10-ai-features-hw),
+// постачальник — OpenRouter, лише моделі :free (ADR 0011). Ключ — OPENROUTER_API_KEY у .env.local: без ключа всі кейси
+// пропускаються. Ліміт — 50 запитів на добу на акаунт OpenRouter, спільний із продом і staging.
 // Кожен кейс — один запит (≈ 10 на прогін). Перший 429 зупиняє прогін: цей і решта — NOT RUN з причиною у звіті, у
 // частку успіху не входять. Таймаут, помилка постачальника, відповідь не за схемою — FAIL з причиною.
 //   RECORD=1 — відповіді, що пройшли, дописати в tests/fixtures/golden/recorded.json (офлайн-реплей у CI).
@@ -18,7 +19,7 @@ import casesJson from "../tests/fixtures/golden/cases.json";
 // Звіт — evals/reports/<дата й час>.md: модель, що відповіла, на кожен кейс, частка успіху, поріг PM.
 
 const cases = casesJson as GoldenCase[];
-const key = process.env.ANTHROPIC_API_KEY?.trim();
+const key = process.env.OPENROUTER_API_KEY?.trim();
 const RECORD = process.env.RECORD === "1";
 const RECORDED_PATH = "tests/fixtures/golden/recorded.json";
 const REPORT_DIR = "evals/reports";
@@ -34,7 +35,7 @@ const fresh: Record<string, Recording> = {};
 let stoppedAt: string | undefined;
 
 describe.skipIf(!key)(`golden cases, живий прогін (${INTAKE_MODEL})`, () => {
-  const client = new Anthropic({ apiKey: key });
+  const client = { apiKey: key ?? "" };
 
   for (const c of cases) {
     it(`golden ${c.id} (${c.ac})`, async (ctx) => {
@@ -61,7 +62,7 @@ describe.skipIf(!key)(`golden cases, живий прогін (${INTAKE_MODEL})`,
           modelId: call.modelId,
           recordedAt: new Date().toISOString(),
           promptVersion: INTAKE_PROMPT_VERSION,
-          stopReason: call.stopReason ?? "end_turn",
+          stopReason: call.stopReason ?? "stop",
           text: call.modelText ?? "",
         };
       }
@@ -80,6 +81,12 @@ describe.skipIf(!key)(`golden cases, живий прогін (${INTAKE_MODEL})`,
   });
 });
 
+// SHA коду в самому звіті (порада рев'ю WS10): коміт і чи дерево чисте — інакше звіт не відтворити.
+function commit(): string {
+  const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
+  return `${git("rev-parse", "HEAD")}${git("status", "--porcelain") ? " (є незакомічені зміни)" : " (чисте дерево)"}`;
+}
+
 function writeReport() {
   if (rows.length === 0) return;
   const ran = rows.filter((r) => !r.notRun);
@@ -92,7 +99,8 @@ function writeReport() {
   const lines = [
     `# Живий прогін golden cases — ${now}`,
     "",
-    `- Модель запиту: \`${INTAKE_MODEL}\` (effort low, серверний fallback на відмову класифікатора); промпт: \`${INTAKE_PROMPT_VERSION}\``,
+    `- Ланцюжок моделей: ${PRODUCT_MODELS.map((m) => `\`${m}\``).join(" → ")} (OpenRouter, лише :free); промпт: \`${INTAKE_PROMPT_VERSION}\``,
+    `- Код: \`${commit()}\``,
     `- Кейсів: ${cases.length}; «сьогодні» для правил коду: ${TODAY}; запис (RECORD=1): ${RECORD ? "так" : "ні"}`,
     `- **Частка успіху: ${passed.length}/${ran.length} (${ran.length ? Math.round((passed.length / ran.length) * 100) : 0}%)** — з кейсів, що отримали відповідь`,
     `- Не запущено (NOT RUN): ${rows.length - ran.length}${stoppedAt ? ` — 429, зупинено на ${stoppedAt}` : ""}`,

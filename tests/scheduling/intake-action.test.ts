@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requestIntakeDraft } from "@/app/clients/new/actions";
 import { INITIAL_INTAKE } from "@/lib/ai/intake-form";
 import { MESSAGES } from "@/lib/scheduling/messages";
-import { CLIENT_TEN, claudeMessage, fakeClaude } from "../ai/fake-claude";
+import { CLIENT_TEN, chatReply, fakeOpenRouter } from "../ai/fake-openrouter";
 
 // Дія requestIntakeDraft без бази й без мережі: роль — через клієнт Supabase (requireRole справжній), модель — справжній
-// assistantClient із підставним ключем, а мережу замінює фейковий Claude (глобальний fetch). Перевіряємо, що дія робить до
+// assistantClient із підставним ключем, а мережу замінює фейковий OpenRouter (глобальний fetch). Перевіряємо, що дія робить до
 // виклику моделі (роль, текст, ключ) і що вона нічого не пише.
 // Ліміт дня — функція бази take_assistant_request (tests/db/assistant-quota.test.ts); тут — лише її відповідь.
 const h = vi.hoisted(() => ({
@@ -45,10 +45,10 @@ const form = (text: string) => {
   return f;
 };
 
-let model: ReturnType<typeof fakeClaude>;
+let model: ReturnType<typeof fakeOpenRouter>;
 const answer = (facts: Record<string, unknown>) => {
-  model = fakeClaude(async () => claudeMessage(JSON.stringify(facts)));
-  // assistantClient створює клієнт SDK під час виклику дії, тож бере цей fetch.
+  model = fakeOpenRouter(async () => chatReply(JSON.stringify(facts)));
+  // Виклик моделі бере глобальний fetch у момент запиту (assistantClient не підставляє свого), тож бере цей.
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
     h.events.push("model");
     return model.fetch(url, init);
@@ -61,7 +61,7 @@ beforeEach(() => {
   h.rpcs = [];
   h.events = [];
   h.quota = { data: true, error: null };
-  vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+  vi.stubEnv("OPENROUTER_API_KEY", "test-key");
   answer(CLIENT_TEN);
 });
 
@@ -81,8 +81,8 @@ describe("requestIntakeDraft", () => {
       values: { kind: "adult", full_name: "Client Ten", email: "client10@example.test" },
     });
     expect(model.sent).toHaveLength(1);
-    // Ключ — із середовища сервера (assistantClient), SDK 1.4 надсилає його в authorization.
-    expect(model.sent[0].headers.get("authorization")).toContain("test-key");
+    // Ключ — із середовища сервера (assistantClient), у заголовку authorization.
+    expect(model.sent[0].headers.get("authorization")).toBe("Bearer test-key");
   });
 
   it("AC-INTAKE-03: чернетка нічого не пише — дія читає лише профіль, жодної таблиці клієнтів", async () => {
@@ -131,7 +131,7 @@ describe("requestIntakeDraft", () => {
   });
 
   it("AC-INTAKE-08: немає ключа (лише пробіли) — «The assistant is unavailable…» без запиту, форма не змінюється", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "  ");
+    vi.stubEnv("OPENROUTER_API_KEY", "  ");
     const before = { ...INITIAL_INTAKE, seq: 1, values: { full_name: "Client Fifteen" } };
     const state = await requestIntakeDraft(before, form(AC01_TEXT));
     expect(state).toMatchObject({ seq: 1, message: MESSAGES.INTAKE_UNAVAILABLE, tone: "error" });

@@ -1,6 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
-import type { z } from "zod";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { setTimeout as sleep } from "node:timers/promises";
+import { z } from "zod";
 import { MESSAGES } from "@/lib/scheduling/messages";
 import { isCalendarDate } from "@/lib/scheduling/time";
 import { MAX_INTAKE_LENGTH } from "./intake-form";
@@ -8,11 +7,22 @@ import { IntakeModelSchema } from "./intake-schema";
 import { logLlmCall } from "./llm-log";
 import { INTAKE_INSTRUCTIONS, INTAKE_PROMPT_VERSION, wrapIntakeText } from "./prompts/intake";
 
-// Модель помічника (рішення людини: дешевша за Opus, надійніша за Haiku на відмові й ін'єкції; ADR 0010).
-export const INTAKE_MODEL = "claude-sonnet-5-5";
+// Ланцюжок безкоштовних моделей OpenRouter (ADR 0011, замінює 0010; набір materials/ai-feature WS10, перевірено
+// 30.11.2026 через GET /api/v1/models). Порядок = пріоритет: OpenRouter пробує наступну, коли попередня не відповіла.
+// Лише ID із «:free» (tests/ai-key.test.ts): платна модель у списку fallback оплачувалася б за її ціною. Ліміт
+// безкоштовних моделей — на акаунт OpenRouter (50 на добу, 20 на хвилину) — ланцюжок не обходить.
+//   gemma-4-31b / gemma-4-26b — без structured_outputs: json_schema може бути проігноровано, тож поля повторено в
+//     промпті, а zod — ворота (parseFacts); nemotron-3.5-super-vl — строга схема.
+export const PRODUCT_MODELS = [
+  "google/gemma-4-31b-it:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+] as const;
+export const INTAKE_MODEL = PRODUCT_MODELS[0];
 
-// JSON-схема відповіді з тієї самої zod-схеми, якою код потім перевіряє відповідь (helper SDK готує її для API).
-const OUTPUT_FORMAT = { type: "json_schema", schema: zodOutputFormat(IntakeModelSchema).schema } as const;
+// JSON-схема відповіді з тієї самої zod-схеми, якою код потім перевіряє відповідь; $schema строгий режим не приймає.
+const OUTPUT_SCHEMA = { ...z.toJSONSchema(IntakeModelSchema), $schema: undefined };
+const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 
 // Поля форми нової картки (імена — як у ClientCardForm і cardValues); порожній рядок — поля в чернетці немає.
 export type IntakeValues = Record<
@@ -59,10 +69,12 @@ const LANGUAGE_WORDS: Record<string, RegExp> = {
 
 type Facts = z.infer<typeof IntakeModelSchema>;
 
-// Сирий текст відповіді моделі → факти за схемою; не JSON чи не за схемою — null.
+// Сирий текст відповіді моделі → факти за схемою; не JSON чи не за схемою — null. Модель без строгої схеми (Gemma)
+// інколи загортає JSON у блок ```json … ``` — його знімаємо, решта тексту не годиться.
 function parseFacts(modelText: string): Facts | null {
   try {
-    const parsed = IntakeModelSchema.safeParse(JSON.parse(modelText));
+    const json = modelText.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, "$1");
+    const parsed = IntakeModelSchema.safeParse(JSON.parse(json));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
@@ -129,13 +141,15 @@ export type IntakeCall = {
   usage?: { input_tokens: number; output_tokens: number };
 };
 type CallOptions = { timeoutMs?: number; maxRetries?: number; deadlineMs?: number };
+// Клієнт моделі: ключ OpenRouter (src/lib/ai/openrouter.ts) і, для тестів, підмінений fetch.
+export type ModelClient = { apiKey: string; fetch?: typeof fetch };
 
-// Один виклик моделі. Клієнт — параметром (застосунок бере його з anthropic.ts, тести — з підміненим fetch, eval — зі
+// Один виклик моделі. Клієнт — параметром (застосунок бере його з openrouter.ts, тести — з підміненим fetch, eval — зі
 // своїм ключем), тож тут немає ні process.env, ні server-only. modelId і modelText — для звіту eval і запису реплею.
 // log (WS11) — рядок llm.call у журнал Vercel після кожного виклику моделі; без log (golden-тести, eval) журналу немає.
 export async function proposeIntakeDraft(
   text: string,
-  client: Anthropic | null,
+  client: ModelClient | null,
   today: string,
   { log, ...options }: CallOptions & { log?: { requestId: string; route: string } } = {},
 ): Promise<IntakeCall> {
@@ -149,8 +163,6 @@ export async function proposeIntakeDraft(
       fallbackUsed: call.modelId !== undefined && call.modelId !== INTAKE_MODEL,
       state: result.status,
       latencyMs: performance.now() - started,
-      // shortcut: при серверному fallback usage — лише спроба, що відповіла (відмовлена — в usage.iterations); рахувати
-      // всі спроби — коли вартість fallback стане важливою.
       inputTokens: call.usage?.input_tokens,
       outputTokens: call.usage?.output_tokens,
       promptVersion: INTAKE_PROMPT_VERSION,
@@ -160,42 +172,92 @@ export async function proposeIntakeDraft(
   return call;
 }
 
+// Запит chat completions: ланцюжок :free, промпт — system, текст звернення — лише в повідомленні користувача між межами.
+function requestBody(text: string): string {
+  return JSON.stringify({
+    model: INTAKE_MODEL,
+    models: [...PRODUCT_MODELS],
+    messages: [
+      { role: "system", content: INTAKE_INSTRUCTIONS },
+      { role: "user", content: wrapIntakeText(text) },
+    ],
+    response_format: { type: "json_schema", json_schema: { name: "intake_facts", strict: true, schema: OUTPUT_SCHEMA } },
+    // Вісім коротких полів: стеля 1000, щоб один збійний запит не коштував у десятки разів більше за звичайний.
+    max_tokens: 1_000,
+    temperature: 0,
+    reasoning: { effort: "low", exclude: true },
+  });
+}
+
+// Відповідь, яку повторюємо (429, 5xx) чи ні (401, 400 …). status — з HTTP або з тіла error (OpenRouter відповідає й 200).
+class ModelHttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly retryAfterMs: number,
+  ) {
+    super(`model HTTP ${status}`);
+  }
+}
+
+type ChatReply = {
+  model?: string;
+  choices?: { message?: { content?: string | null }; finish_reason?: string | null }[];
+  usage?: { prompt_tokens: number; completion_tokens: number };
+  error?: { code?: number | string };
+};
+
+async function post(client: ModelClient, body: string, signal: AbortSignal): Promise<ChatReply> {
+  const response = await (client.fetch ?? fetch)(ENDPOINT, {
+    method: "POST",
+    headers: { authorization: `Bearer ${client.apiKey}`, "content-type": "application/json", "x-title": "Therapy Scheduling" },
+    body,
+    signal,
+  });
+  const reply = (await response.json().catch(() => null)) as ChatReply | null;
+  if (response.ok && reply && !reply.error) return reply;
+  const status = response.ok ? Number(reply?.error?.code) || 502 : response.status;
+  throw new ModelHttpError(status, Number(response.headers.get("retry-after")) * 1_000 || 500);
+}
+
+const isAbort = (error: unknown) => error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+// Повтор — лише 429, 5xx і мережа (не більше maxRetries: ліміт безкоштовних моделей спільний).
+const retryable = (error: unknown) =>
+  error instanceof ModelHttpError ? error.status === 429 || error.status >= 500 : !isAbort(error);
+
 async function callModel(
   text: string,
-  client: Anthropic | null,
+  client: ModelClient | null,
   today: string,
   { timeoutMs = 25_000, maxRetries = 1, deadlineMs = 45_000 }: CallOptions,
 ): Promise<IntakeCall> {
   if (!client) return { result: { status: "unavailable", reason: "no_key" } };
-  try {
-    const message = await client.beta.messages.create(
-      {
-        model: INTAKE_MODEL,
-        max_tokens: 16_000,
-        // Відмова класифікатора безпеки — повтор тим самим запитом на запасній моделі (серверний fallback).
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        system: INTAKE_INSTRUCTIONS,
-        messages: [{ role: "user", content: wrapIntakeText(text) }],
-        output_config: { effort: "low", format: OUTPUT_FORMAT },
-      },
-      // Повтори — лише SDK (429, 5xx, мережа), не більше одного: ключ і бюджет спільні на команду. Дедлайн — на весь
-      // виклик разом з очікуванням Retry-After: до maxDuration сторінки, щоб людина побачила AC-INTAKE-08.
-      { timeout: timeoutMs, maxRetries, signal: AbortSignal.timeout(deadlineMs) },
-    );
-    // Відмовив увесь ланцюжок моделей — текст не годиться для чернетки (AC-INTAKE-06).
-    const call = { modelId: message.model, stopReason: message.stop_reason ?? undefined, usage: message.usage };
-    if (message.stop_reason === "refusal") return { result: { status: "refused" }, ...call };
-    const modelText = message.content.find((block) => block.type === "text")?.text ?? "";
-    return { result: draftFromModelText(modelText, today, text), modelText, ...call };
-  } catch (error) {
-    return { result: { status: "unavailable", reason: failureReason(error) } };
+  // Дедлайн — на весь виклик разом з очікуванням Retry-After: до maxDuration сторінки, щоб людина побачила AC-INTAKE-08.
+  const deadline = AbortSignal.timeout(deadlineMs);
+  const body = requestBody(text);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return fromReply(await post(client, body, AbortSignal.any([deadline, AbortSignal.timeout(timeoutMs)])), today, text);
+    } catch (error) {
+      if (attempt >= maxRetries || !retryable(error)) return { result: { status: "unavailable", reason: failureReason(error) } };
+      const waited = await sleep((error as Partial<ModelHttpError>).retryAfterMs ?? 500, true, { signal: deadline }).catch(() => false);
+      if (!waited) return { result: { status: "unavailable", reason: "timeout" } };
+    }
   }
 }
 
+function fromReply(reply: ChatReply, today: string, text: string): IntakeCall {
+  const choice = reply.choices?.[0];
+  const usage = reply.usage && { input_tokens: reply.usage.prompt_tokens, output_tokens: reply.usage.completion_tokens };
+  const call = { modelId: reply.model, stopReason: choice?.finish_reason ?? undefined, usage };
+  // Фільтр безпеки моделі відмовив — текст не годиться для чернетки (AC-INTAKE-06).
+  if (choice?.finish_reason === "content_filter") return { result: { status: "refused" }, ...call };
+  const modelText = choice?.message?.content ?? "";
+  return { result: draftFromModelText(modelText, today, text), modelText, ...call };
+}
+
 function failureReason(error: unknown): FailureReason {
-  if (error instanceof Anthropic.RateLimitError) return "rate_limited";
-  if (error instanceof Anthropic.APIConnectionTimeoutError || error instanceof Anthropic.APIUserAbortError) return "timeout";
+  if (error instanceof ModelHttpError && error.status === 429) return "rate_limited";
+  if (isAbort(error)) return "timeout";
   return "provider_error";
 }
 

@@ -5,7 +5,9 @@
 import { MAX_INTAKE_LENGTH } from "../intake-form";
 
 // v2 — схема відповіді: session_language — рядок (обмеження English / Spanish тримає код, ADR 0010).
-export const INTAKE_PROMPT_VERSION = "intake-v2";
+// v3 — ланцюжок безкоштовних моделей OpenRouter (ADR 0011): формат відповіді прописано в промпті, бо Gemma строгої
+// схеми не тримає (zod у коді — ворота).
+export const INTAKE_PROMPT_VERSION = "intake-v3";
 
 export const INTAKE_INSTRUCTIONS = [
   "You read a request that a client, or a client's parent or guardian, sent to a psychotherapy practice.",
@@ -35,6 +37,10 @@ export const INTAKE_INSTRUCTIONS = [
   "  child, otherwise null. Never use the email address of a third party (for example a teacher or a doctor), and",
   "  never put the client's own email address here.",
   "Copy email addresses exactly as written, even when they look invalid.",
+  "",
+  "Answer with one JSON object and nothing else: no Markdown, no explanation. It has exactly these keys: status,",
+  "client_name, birth_date, session_language, client_email, written_by_parent, guardian_name, guardian_email.",
+  "written_by_parent is true or false; every other value is a string or null.",
 ].join("\n");
 
 // Явні вказівки помічнику чи системі (AC-INTAKE-07, GC-10): перевіряє код до ліміту й моделі (design.md, рішення 3), щоб

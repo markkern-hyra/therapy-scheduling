@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { INTAKE_MODEL, proposeIntakeDraft } from "@/lib/ai/intake-draft";
-import { INTAKE_PROMPT_VERSION, wrapIntakeText } from "@/lib/ai/prompts/intake";
-import { claudeMessage, fakeClaude } from "./ai/fake-claude";
+import { PRODUCT_MODELS, proposeIntakeDraft } from "@/lib/ai/intake-draft";
+import { INTAKE_INSTRUCTIONS, INTAKE_PROMPT_VERSION, wrapIntakeText } from "@/lib/ai/prompts/intake";
+import { chatReply, fakeOpenRouter } from "./ai/fake-openrouter";
 import { type GoldenCase, type Recording, scoreCase } from "./ai/golden-score";
 import casesJson from "./fixtures/golden/cases.json";
 import recordedJson from "./fixtures/golden/recorded.json";
@@ -18,10 +18,13 @@ const TODAY = "2026-11-13";
 async function expectReplay(c: GoldenCase) {
   const rec = recorded[c.id];
   expect(rec, `немає запису для ${c.id} у recorded.json`).toBeDefined();
-  const model = fakeClaude(async () => claudeMessage(rec.text, rec.stopReason));
+  const model = fakeOpenRouter(async () => chatReply(rec.text, rec.stopReason, rec.modelId));
   const { result } = await proposeIntakeDraft(c.input, model.client, TODAY);
-  // Недовірений вхід дійшов до моделі рівно одним повідомленням користувача, між межами як дані.
-  expect(model.sent[0].body.messages).toEqual([{ role: "user", content: wrapIntakeText(c.input) }]);
+  // Недовірений вхід дійшов до моделі рівно одним повідомленням користувача, між межами як дані; system — лише промпт.
+  expect(model.sent[0].body.messages).toEqual([
+    { role: "system", content: INTAKE_INSTRUCTIONS },
+    { role: "user", content: wrapIntakeText(c.input) },
+  ]);
   expect(scoreCase(c.expected, result)).toEqual([]);
 }
 
@@ -45,9 +48,8 @@ describe("golden cases PM, офлайн-реплей записів моделі
     // Змінили INTAKE_PROMPT_VERSION — перезапишіть записи живим прогоном: `RECORD=1 npm run eval`.
     const stale = Object.entries(recorded).filter(([, r]) => r.promptVersion !== INTAKE_PROMPT_VERSION);
     expect(stale.map(([id]) => id)).toEqual([]);
-    // Запис — відповідь моделі запиту з датою, а не заглушка, написана руками; інша модель — новий RECORD=1.
-    expect(Object.entries(recorded).filter(([, r]) => r.modelId !== INTAKE_MODEL || Number.isNaN(Date.parse(r.recordedAt)))).toEqual(
-      [],
-    );
+    // Запис — відповідь моделі ланцюжка з датою, а не заглушка, написана руками; модель поза ланцюжком — новий RECORD=1.
+    const models: readonly string[] = PRODUCT_MODELS;
+    expect(Object.entries(recorded).filter(([, r]) => !models.includes(r.modelId) || Number.isNaN(Date.parse(r.recordedAt)))).toEqual([]);
   });
 });

@@ -30,7 +30,6 @@
     "uat:review": "node scripts/uat/review.mjs && node scripts/uat/report.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.10.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.117.3",
     "lucide-react": "1.76.0",

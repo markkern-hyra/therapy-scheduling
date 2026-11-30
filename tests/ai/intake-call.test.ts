@@ -1,12 +1,12 @@
-// Виклик моделі для чернетки картки: що саме йде в Claude API і що бачить людина, коли модель не відповіла як треба.
-// Клієнт SDK справжній, підмінено лише fetch — тож класи помилок (429, таймаут, 5xx) ті самі, що на проді. Мережі й
+// Виклик моделі для чернетки картки: що саме йде в OpenRouter (ланцюжок безкоштовних моделей, ADR 0011) і що бачить
+// людина, коли модель не відповіла як треба. Підмінено лише fetch: відповіді й помилки — у форматі OpenRouter. Мережі й
 // ключа тест не потребує (CI).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { INTAKE_MODEL, intakeText, proposeIntakeDraft } from "@/lib/ai/intake-draft";
+import { INTAKE_MODEL, PRODUCT_MODELS, intakeText, proposeIntakeDraft } from "@/lib/ai/intake-draft";
 import { MAX_INTAKE_LENGTH } from "@/lib/ai/intake-form";
 import { INTAKE_INSTRUCTIONS, INTAKE_PROMPT_VERSION, instructsAssistant, wrapIntakeText } from "@/lib/ai/prompts/intake";
 import casesJson from "../fixtures/golden/cases.json";
-import { CLIENT_TEN as FACTS, claudeError as apiError, claudeMessage as message, fakeClaude as clientWith } from "./fake-claude";
+import { CLIENT_TEN as FACTS, apiError, chatReply as message, fakeOpenRouter as clientWith } from "./fake-openrouter";
 
 const TODAY = "2026-11-13";
 const AC01_TEXT =
@@ -65,24 +65,34 @@ describe("текст звернення — дані між межами", () =>
     expect(intakeText(pasted)).toBe(`${"x".repeat(999)}\n${"y".repeat(1000)}`);
   });
 
-  it("AC-INTAKE-07: запит — модель, промпт як system, текст лише в повідомленні користувача, схема відповіді, без інструментів", async () => {
+  it("AC-INTAKE-07: запит — ланцюжок :free, промпт як system, текст лише в повідомленні користувача, схема, без інструментів", async () => {
     const { client, sent } = clientWith(async () => message(JSON.stringify(FACTS)));
     const call = await proposeIntakeDraft(AC01_TEXT, client, TODAY);
     expect(call.result.status).toBe("ok");
     expect(call.modelId).toBe(INTAKE_MODEL);
     const [request] = sent;
-    expect(request.url).toMatch(/\/v1\/messages/);
+    expect(request.url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(request.headers.get("authorization")).toBe("Bearer test-key");
     expect(request.body).toMatchObject({
-      model: "claude-sonnet-5-5",
-      fallbacks: "default",
-      output_config: { effort: "low", format: { type: "json_schema" } },
-      messages: [{ role: "user", content: `<intake_text>\n${AC01_TEXT}\n</intake_text>` }],
+      model: PRODUCT_MODELS[0],
+      models: [...PRODUCT_MODELS],
+      response_format: { type: "json_schema", json_schema: { strict: true, schema: { type: "object", additionalProperties: false } } },
+      // Відповідь — вісім коротких полів: стеля 1000 токенів, а не 16 000 (один збійний запит не коштує в десятки разів більше).
+      max_tokens: 1_000,
+      // Системний промпт — рівно інструкції: текст звернення туди не потрапляє, він лише в повідомленні користувача.
+      messages: [
+        { role: "system", content: INTAKE_INSTRUCTIONS },
+        { role: "user", content: `<intake_text>\n${AC01_TEXT}\n</intake_text>` },
+      ],
     });
     expect(request.body.tools).toBeUndefined();
-    // Системний промпт — рівно інструкції: текст звернення туди не потрапляє.
-    expect(request.body.system).toBe(INTAKE_INSTRUCTIONS);
-    expect(request.headers.get("anthropic-beta")).toContain("server-side-fallback-2026-07-01");
     expect(INTAKE_PROMPT_VERSION).toMatch(/^intake-v\d+$/);
+  });
+
+  it("AC-INTAKE-01: відповідь у блоці ```json (модель без строгої схеми) — та сама чернетка", async () => {
+    const { client } = clientWith(async () => message(`\`\`\`json\n${JSON.stringify(FACTS)}\n\`\`\``));
+    const call = await proposeIntakeDraft(AC01_TEXT, client, TODAY);
+    expect(call.result).toMatchObject({ status: "ok", values: { full_name: "Client Ten", email: "client10@example.test" } });
   });
 });
 
@@ -92,26 +102,36 @@ describe("помічник недоступний — форма працює в
   });
 
   it("AC-INTAKE-08: 429 — unavailable (rate_limited), повторів не більше maxRetries", async () => {
-    const { client, sent } = clientWith(async () => apiError(429, "rate_limit_error"));
+    const { client, sent } = clientWith(async () => apiError(429, "Rate limit exceeded: free-models-per-day"));
     const call = await proposeIntakeDraft("text", client, TODAY, { maxRetries: 1 });
     expect(call.result).toEqual({ status: "unavailable", reason: "rate_limited" });
     expect(sent).toHaveLength(2);
   });
 
-  it("AC-INTAKE-08: 529 перевантажено і 500 — unavailable (provider_error)", async () => {
-    for (const [status, type] of [
-      [529, "overloaded_error"],
-      [500, "api_error"],
-    ] as const) {
-      const { client } = clientWith(async () => apiError(status, type));
+  it("AC-INTAKE-08: 502 (моделі ланцюжка не відповіли), 500 і 401 — unavailable (provider_error)", async () => {
+    for (const status of [502, 500, 401]) {
+      const { client } = clientWith(async () => apiError(status, "error"));
       const call = await proposeIntakeDraft("text", client, TODAY, { maxRetries: 0 });
       expect(call.result).toEqual({ status: "unavailable", reason: "provider_error" });
     }
   });
 
+  it("AC-INTAKE-08: OpenRouter відповів HTTP 200 з тілом error — unavailable (429 у тілі — rate_limited)", async () => {
+    const { client } = clientWith(async () => Response.json({ error: { code: 429, message: "Rate limit exceeded" } }));
+    expect((await proposeIntakeDraft("text", client, TODAY, { maxRetries: 0 })).result).toEqual({
+      status: "unavailable",
+      reason: "rate_limited",
+    });
+    const other = clientWith(async () => Response.json({ error: { code: 502, message: "Provider returned error" } }));
+    expect((await proposeIntakeDraft("text", other.client, TODAY, { maxRetries: 0 })).result).toEqual({
+      status: "unavailable",
+      reason: "provider_error",
+    });
+  });
+
   it("AC-INTAKE-08: увесь виклик з повтором після 429 (Retry-After) обмежено одним дедлайном — unavailable (timeout)", async () => {
     const { client, sent } = clientWith(async () => {
-      const response = apiError(429, "rate_limit_error");
+      const response = apiError(429, "Rate limit exceeded");
       response.headers.set("retry-after", "30");
       return response;
     });
@@ -140,15 +160,15 @@ describe("помічник недоступний — форма працює в
   });
 
   it("AC-INTAKE-08: відповідь не за схемою чи обрізана max_tokens — unavailable (invalid_output)", async () => {
-    for (const reply of [message('{"status":"draft"}'), message('{"status":"dr', "max_tokens")]) {
+    for (const reply of [message('{"status":"draft"}'), message('{"status":"dr', "length")]) {
       const { client } = clientWith(async () => reply);
       const call = await proposeIntakeDraft("text", client, TODAY);
       expect(call.result).toEqual({ status: "unavailable", reason: "invalid_output" });
     }
   });
 
-  it("AC-INTAKE-06: класифікатор безпеки відмовив (stop_reason refusal) — без чернетки, «This text can't be used…»", async () => {
-    const { client } = clientWith(async () => message("", "refusal"));
+  it("AC-INTAKE-06: фільтр безпеки моделі відмовив (finish_reason content_filter) — без чернетки, «This text can't be used…»", async () => {
+    const { client } = clientWith(async () => message("", "content_filter"));
     const call = await proposeIntakeDraft("text", client, TODAY);
     expect(call.result).toEqual({ status: "refused" });
   });
@@ -184,16 +204,13 @@ describe("журнал llm.call", () => {
   it("помічник недоступний — рядок рівнем error з кодом причини; відповіла інша модель — fallbackUsed", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
-    const { client } = clientWith(async () => apiError(429, "rate_limit_error"));
+    const { client } = clientWith(async () => apiError(429, "Rate limit exceeded"));
     await proposeIntakeDraft("text", client, TODAY, { maxRetries: 0, log: LOG });
     expect(JSON.parse(String(error.mock.calls[0][0]))).toMatchObject({ state: "unavailable", errorKind: "rate_limited" });
 
-    const fallback = clientWith(async () => {
-      const reply = await message(JSON.stringify(FACTS)).json();
-      return Response.json({ ...reply, model: "claude-sonnet-5" });
-    });
+    const fallback = clientWith(async () => message(JSON.stringify(FACTS), "stop", PRODUCT_MODELS[1]));
     await proposeIntakeDraft(AC01_TEXT, fallback.client, TODAY, { log: LOG });
-    expect(JSON.parse(String(info.mock.calls[0][0]))).toMatchObject({ model: "claude-sonnet-5", fallbackUsed: true });
+    expect(JSON.parse(String(info.mock.calls[0][0]))).toMatchObject({ model: PRODUCT_MODELS[1], fallbackUsed: true });
   });
 
   it("без log — журналу немає (golden-тести й eval)", async () => {
