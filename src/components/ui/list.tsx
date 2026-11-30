@@ -12,6 +12,7 @@ export function List(props: Omit<ComponentProps<"ul">, "className">) {
   );
 }
 
+// relative — для розтягнутого посилання (ім'я клієнта: ціль на весь рядок, а не рядок тексту 24px заввишки).
 export function ListItem(props: Omit<ComponentProps<"li">, "className">) {
-  return <li {...props} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" />;
+  return <li {...props} className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" />;
 }

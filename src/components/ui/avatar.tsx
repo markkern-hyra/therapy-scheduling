@@ -2,7 +2,9 @@
 export function initials(name: string): string {
   const words = name.split("@")[0].split(/[\s._-]+/).filter(Boolean);
   if (words.length === 0) return "?";
-  const letters = words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[1][0];
+  // Array.from — за символами, а не UTF-16: інакше «🌻 Daisy» дає половину сурогатної пари й ламає гідратацію.
+  const [first, second] = words.map((word) => Array.from(word));
+  const letters = second ? first[0] + second[0] : first.slice(0, 2).join("");
   return letters.toUpperCase();
 }
 

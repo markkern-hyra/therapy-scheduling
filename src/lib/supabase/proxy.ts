@@ -47,6 +47,8 @@ export async function updateSession(request: NextRequest) {
   if (!claims && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    // Після входу — назад на запитану сторінку (посилання з листа); перевіряє safeNext у дії входу.
+    url.search = request.nextUrl.pathname === "/" ? "" : `?${new URLSearchParams({ next: request.nextUrl.pathname + request.nextUrl.search })}`;
     return NextResponse.redirect(url);
   }
 

@@ -1,14 +1,19 @@
+import type { Metadata } from "next";
 import { AppNav } from "@/app/_components/app-nav";
 import { InsuranceCard } from "@/app/_components/insurance-card";
 import { Alert } from "@/components/ui/alert";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DescriptionList } from "@/components/ui/description-list";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireRole } from "@/lib/auth/require-role";
 import { isStaff } from "@/lib/auth/roles";
-import { cardFields, missingCardText } from "@/lib/scheduling/clients";
+import { cardFields, contactEmail, missingCardText } from "@/lib/scheduling/clients";
+import { slotsHref } from "@/lib/scheduling/links";
+
+export const metadata: Metadata = { title: "Client card" };
 
 const BACK = { href: "/clients", label: "Clients" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,6 +45,14 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
               title={client.full_name}
               back={BACK}
               leading={<Avatar name={client.full_name} size="lg" />}
+              // Щойно створену картку одразу записують: слоти вже з цим клієнтом у пошуку (терапевт — останній обраний).
+              actions={
+                isStaff(role) && (
+                  <ButtonLink href={slotsHref(undefined, undefined, contactEmail(client) ?? client.full_name)} variant="secondary">
+                    Hold a slot
+                  </ButtonLink>
+                )
+              }
               description={
                 <span className="flex flex-wrap gap-2">
                   <Badge variant="neutral">{fields.type}</Badge>

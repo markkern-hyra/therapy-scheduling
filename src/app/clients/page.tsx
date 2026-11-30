@@ -1,13 +1,17 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AppNav } from "@/app/_components/app-nav";
 import { Avatar } from "@/components/ui/avatar";
 import { ButtonLink } from "@/components/ui/button";
+import { DescriptionList } from "@/components/ui/description-list";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AddIcon, ClientIcon } from "@/components/ui/icons";
 import { List, ListItem } from "@/components/ui/list";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireRole } from "@/lib/auth/require-role";
 import { canCreateCards, cardFields, emptyClientsText } from "@/lib/scheduling/clients";
+
+export const metadata: Metadata = { title: "Clients" };
 
 // Список карток. Хто що бачить, вирішує RLS: admin і scheduler — усі, у картці дитини — опікуна (AC-CARD-10); терапевт —
 // лише свої клієнти (AC-CARD-04, 08) або текст порожнього стану (AC-CARD-09).
@@ -49,25 +53,20 @@ export default async function ClientsPage() {
                 <ListItem key={client.id}>
                   <Avatar name={client.full_name} />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <Link href={`/clients/${client.id}`} className="font-semibold text-primary hover:underline">
+                    {/* Розтягнуте посилання: увесь рядок відкриває картку (ціль дотику), у рядку інших дій немає. */}
+                    <Link href={`/clients/${client.id}`} className="font-semibold text-primary after:absolute after:inset-0 hover:underline">
                       {client.full_name}
                     </Link>
                     <span className="text-sm break-words text-muted-foreground">{fields.contact}</span>
                   </span>
-                  <dl className="grid w-full grid-cols-3 gap-4 text-sm lg:w-96">
-                    <div className="flex flex-col">
-                      <dt className="text-xs text-muted-foreground">Type</dt>
-                      <dd>{fields.type}</dd>
-                    </div>
-                    <div className="flex flex-col">
-                      <dt className="text-xs text-muted-foreground">Date of birth</dt>
-                      <dd className={client.birth_date ? "tabular-nums" : "text-muted-foreground"}>{fields.birthDate}</dd>
-                    </div>
-                    <div className="flex flex-col">
-                      <dt className="text-xs text-muted-foreground">Language</dt>
-                      <dd className={client.language ? "" : "text-muted-foreground"}>{fields.language}</dd>
-                    </div>
-                  </dl>
+                  <DescriptionList
+                    layout="row"
+                    items={[
+                      { term: "Type", detail: fields.type },
+                      { term: "Date of birth", detail: fields.birthDate, numeric: !!client.birth_date, muted: !client.birth_date },
+                      { term: "Language", detail: fields.language, muted: !client.language },
+                    ]}
+                  />
                 </ListItem>
               );
             })}

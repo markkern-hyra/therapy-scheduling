@@ -80,7 +80,7 @@ export function cardFields(card: CardData) {
     type: card.kind === "child" ? "Child" : "Adult",
     birthDate: card.birth_date ?? NOT_PROVIDED,
     language: card.language ?? NOT_PROVIDED,
-    contact: card.kind === "child" ? `${card.guardian_name} — ${contactEmail(card)}` : (contactEmail(card) ?? NOT_PROVIDED),
+    contact: card.kind === "child" ? `Guardian: ${card.guardian_name} — ${contactEmail(card)}` : (contactEmail(card) ?? NOT_PROVIDED),
   };
 }
 
@@ -102,6 +102,8 @@ export function matchesClient(
   client: { full_name: string } & Pick<CardData, "kind" | "email" | "guardian_email">,
   query: string,
 ): boolean {
-  const q = query.trim().toLowerCase();
-  return [client.full_name, contactEmail(client) ?? ""].some((field) => field.toLowerCase().includes(q));
+  // Без регістру й діакритики: планувальниця чує «García» по телефону й пише «garcia».
+  const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const q = fold(query.trim());
+  return [client.full_name, contactEmail(client) ?? ""].some((field) => fold(field).includes(q));
 }

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { AppNav } from "@/app/_components/app-nav";
 import { WeekCalendar } from "@/app/_components/week-calendar";
 import { ButtonLink } from "@/components/ui/button";
@@ -8,6 +9,8 @@ import { requireRole } from "@/lib/auth/require-role";
 import { scheduleHref } from "@/lib/scheduling/links";
 import { isPracticeDay, practiceToday, practiceWeek, shiftPracticeDay } from "@/lib/scheduling/time";
 import { therapistWeek } from "@/lib/scheduling/visibility";
+
+export const metadata: Metadata = { title: "Schedule" };
 
 // Власний тиждень терапевта пн–нд календарем зі статусами слотів і ім'ям клієнта, без email; перемикання тижнів
 // (AC-HOLD-09, 21, 30, 31, 40). Що показати, вирішує функція бази therapist_schedule.

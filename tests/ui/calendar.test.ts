@@ -33,6 +33,23 @@ describe("тиждень терапевта календарем", () => {
   });
 });
 
+describe("тиждень терапевта: клієнт у слоті", () => {
+  const week = (clientId: string | null) => {
+    const days = Array.from({ length: 7 }, (_, i) => ({ day: shiftPracticeDay("2026-11-02", i), slots: [] as (ReturnType<typeof slot> & { client_id: string | null })[] }));
+    days[1].slots = [{ ...slot("b", "2026-11-03T18:00:00.000Z", "Held", "Client One"), client_id: clientId }];
+    return renderToStaticMarkup(createElement(WeekCalendar, { days, today: "2026-11-02" }));
+  };
+
+  it("ім'я свого клієнта — посилання на його картку", () => {
+    expect(week("c1")).toMatch(/<a [^>]*href="\/clients\/c1"[^>]*>Client One<\/a>/);
+  });
+
+  it("без client_id (картку вже не видно) — ім'я текстом, без посилання", () => {
+    expect(week(null)).toContain("Client One");
+    expect(week(null)).not.toMatch(/href="\/clients\//);
+  });
+});
+
 describe("місяць для вибору дня", () => {
   it("обраний день — aria-current=page, назва дня — видиме число й дата, вільний день і сьогодні названо, кроки місяцями з підписом", () => {
     const month = practiceMonth("2026-12-01");
@@ -55,6 +72,29 @@ describe("місяць для вибору дня", () => {
     expect(html).toMatch(/aria-label="2, 2026-12-02, free slots"[^>]*>2<\/a>/);
     expect(html).toMatch(/aria-label="30, 2026-11-30, today"[^>]*>30<\/a>/);
     expect(html).toMatch(/aria-label="Next month, Jan"[^>]*>.*?Jan/);
+  });
+
+  it("день сусіднього місяця з вільним слотом виглядає інакше, ніж без нього", () => {
+    const month = practiceMonth("2026-11-30");
+    const html = renderToStaticMarkup(
+      createElement(MonthCalendar, {
+        label: month.label,
+        weeks: month.weeks,
+        selected: "2026-11-30",
+        today: "2026-11-30",
+        marked: new Set(["2026-11-30", "2026-12-01"]),
+        markLabel: "free slots",
+        href: (day: string) => `/slots?day=${day}`,
+        previous: { href: "/slots?day=2026-10-01", label: "Oct" },
+        next: { href: "/slots?day=2026-12-01", label: "Dec" },
+      }),
+    );
+    const look = (day: string) => html.match(new RegExp(`aria-label="${Number(day.slice(8))}, ${day}[^"]*"[^>]*class="([^"]*)"`))?.[1];
+    // 1 грудня (вільний) і 5 грудня (без слотів) — обидва з сусіднього місяця в листопадовій сітці.
+    expect(look("2026-12-01")).toBeDefined();
+    expect(look("2026-12-01")).not.toBe(look("2026-12-05"));
+    // Без тонованого кола поточного місяця: інакше 1 грудня читалося б як листопадовий день.
+    expect(look("2026-12-01")).not.toContain("bg-primary-soft");
   });
 
   it("«Today» у заголовку місяця веде на сьогодні — лише коли обрано інший день", () => {

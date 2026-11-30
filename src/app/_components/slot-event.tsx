@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { CalendarEvent } from "@/components/ui/calendar-event";
 import type { SlotStatus } from "@/lib/scheduling/status";
@@ -8,10 +9,11 @@ const EVENTS = { free: "free", Held: "held", Confirmed: "confirmed", Past: "past
 
 // Слот у календарі дня (/slots) чи тижня (/schedule): необов'язковий час, клієнт або «Free», «Held until» для «Held» і
 // бейдж статусу; children — дія слоту (утримання на /slots); stacked — частини одна під одною (вузька колонка тижня);
-// selected — обраний вільний слот.
+// selected — обраний вільний слот; clientHref — картка клієнта (тиждень терапевта), тоді ім'я — посилання.
 export function SlotEvent({
   status,
   clientName,
+  clientHref,
   expiresAt,
   time,
   stacked = false,
@@ -20,6 +22,7 @@ export function SlotEvent({
 }: {
   status: SlotStatus;
   clientName?: string | null;
+  clientHref?: string;
   expiresAt?: string | null;
   time?: string;
   stacked?: boolean;
@@ -33,7 +36,12 @@ export function SlotEvent({
         <span className={`font-semibold tabular-nums ${stacked ? "" : "basis-full sm:basis-auto"}`}>{time}</span>
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        {clientName ? (
+        {clientName && clientHref ? (
+          // Розтягнуте посилання: ціль — увесь блок слоту (CalendarEvent relative), а не рядок імені 20px заввишки.
+          <Link href={clientHref} className="font-medium break-words underline underline-offset-2 after:absolute after:inset-0 hover:no-underline">
+            {clientName}
+          </Link>
+        ) : clientName ? (
           <span className="font-medium break-words">{clientName}</span>
         ) : (
           status === "free" && <span className="text-muted-foreground">Free</span>

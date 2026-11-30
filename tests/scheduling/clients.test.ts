@@ -79,7 +79,8 @@ describe("картка з анкети", () => {
   });
 
   it("AC-CARD-02: у картці дитини контакт — ім'я й email опікуна", () => {
-    expect(cardFields({ ...CHILD, email: null }).contact).toBe("Guardian Seven — guardian7@example.test");
+    // «Guardian:» — щоб у списку контакт дитини не читався як її друге ім'я.
+    expect(cardFields({ ...CHILD, email: null }).contact).toBe("Guardian: Guardian Seven — guardian7@example.test");
     expect(cardFields({ ...CHILD, email: null }).type).toBe("Child");
   });
 
@@ -231,6 +232,14 @@ describe("пошук клієнта під час утримання", () => {
     expect(matchesClient(seven, "guardian7@example.test")).toBe(true);
     expect(matchesClient(seven, " Client Seven ")).toBe(true);
     expect(matchesClient(six, "guardian7@example.test")).toBe(false);
+  });
+
+  it("ім'я знаходять без урахування діакритики: garcia — García, Síx — Six", () => {
+    const garcia = { full_name: "María García", kind: "adult", email: "maria.g@example.test", guardian_email: null };
+    expect(matchesClient(garcia, "garcia")).toBe(true);
+    expect(matchesClient(garcia, "MARIA GARCIA")).toBe(true);
+    expect(matchesClient(six, "Síx")).toBe(true);
+    expect(matchesClient(garcia, "gárciaz")).toBe(false);
   });
 
   it("AC-CARD-01: дорослого знаходять за ім'ям або email без урахування регістру", () => {

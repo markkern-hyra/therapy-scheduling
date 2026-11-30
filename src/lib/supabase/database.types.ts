@@ -133,7 +133,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: boolean
                            }
             "therapist_schedule":
-{ Args: { "p_from": string,"p_to": string }; Returns: { "client_name": string | null,"confirmed_at": string | null,"ends_at": string,"expires_at": string | null,"slot_id": string,"starts_at": string }[]
+{ Args: { "p_from": string,"p_to": string }; Returns: { "client_id": string | null,"client_name": string | null,"confirmed_at": string | null,"ends_at": string,"expires_at": string | null,"slot_id": string,"starts_at": string }[]
                            }
           }
           Enums: {

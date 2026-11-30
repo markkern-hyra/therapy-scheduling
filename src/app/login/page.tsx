@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ErrorMessage } from "@/app/_components/error-message";
 import { SubmitButton } from "@/app/_components/submit-button";
 import { BrandMark } from "@/components/ui/brand-mark";
@@ -7,7 +8,11 @@ import { ClientsIcon, HoldsIcon, SlotsIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PRODUCT } from "@/lib/product";
+import { cookies } from "next/headers";
+import { LOGIN_EMAIL_COOKIE } from "@/lib/auth/access";
 import { login } from "./actions";
+
+export const metadata: Metadata = { title: "Sign in" };
 
 const FEATURES = [
   { icon: <SlotsIcon />, title: "Slots", description: "Hold a therapist's free slot for a client for 24 hours." },
@@ -18,7 +23,8 @@ const FEATURES = [
 // Вхід: на широкому екрані ліворуч — панель продукту (знак, призначення, розділи), праворуч — форма; на вузькому — лише
 // знак і призначення над формою. Даних немає (вхід до сесії). Кнопка під час входу — «Signing in…» і disabled.
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { error } = await searchParams;
+  const { error, next } = await searchParams;
+  const email = (await cookies()).get(LOGIN_EMAIL_COOKIE)?.value;
 
   return (
     <main className="grid flex-1 lg:grid-cols-2">
@@ -53,9 +59,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             </div>
             <ErrorMessage code={error} />
             <form action={login} className="flex flex-col gap-4">
+              {typeof next === "string" && <input type="hidden" name="next" value={next} />}
               <Label>
                 Email
-                <Input name="email" type="email" autoComplete="email" required />
+                <Input name="email" type="email" autoComplete="email" defaultValue={email} required />
               </Label>
               <Label>
                 Password

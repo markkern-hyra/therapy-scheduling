@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AppNav } from "@/app/_components/app-nav";
 import { ErrorMessage } from "@/app/_components/error-message";
@@ -6,6 +7,8 @@ import { LinkCard } from "@/components/ui/link-card";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireRole } from "@/lib/auth/require-role";
 import type { Role } from "@/lib/auth/roles";
+
+export const metadata: Metadata = { title: "Home" };
 
 type Section = { href: string; icon: ReactNode; title: string; description: string };
 const STAFF_SECTIONS: Section[] = [

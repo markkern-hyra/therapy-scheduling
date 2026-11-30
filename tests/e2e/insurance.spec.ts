@@ -205,10 +205,10 @@ test.describe("планувальник і адміністратор", () => {
         {
           clause: "він бачить лише сторінку входу, статусу страхування й інших даних client6 не показано",
           visible: ["сторінка входу: поля «Email» і «Password», кнопка «Sign in»", "немає рядка «Insurance: …» і імені Client Six"],
-          hidden: ["адреса — /login; у розмітці немає «Insurance», «Client Six» і жодного email @example.test"],
+          hidden: ["адреса — /login (з ?next= для повернення після входу); у розмітці немає «Insurance», «Client Six» і жодного email @example.test"],
         },
         async () => {
-          await expect(page).toHaveURL(/\/login$/);
+          await expect(page).toHaveURL(/\/login(\?next=[^&]+)?$/);
           await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
           const body = await page.locator("body").innerText();
           expect(body).not.toContain("Insurance");

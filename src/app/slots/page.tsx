@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
+import Form from "next/form";
+import { cookies } from "next/headers";
 import { AppNav } from "@/app/_components/app-nav";
 import { ErrorMessage } from "@/app/_components/error-message";
 import { SlotEvent } from "@/app/_components/slot-event";
 import { StaffPageRefusal } from "@/app/_components/staff-page-refusal";
 import { SubmitButton } from "@/app/_components/submit-button";
+import { TherapistSelect } from "@/app/_components/therapist-select";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { CalendarEventLink } from "@/components/ui/calendar-event";
 import { Card } from "@/components/ui/card";
@@ -15,7 +19,7 @@ import { Select } from "@/components/ui/select";
 import { Toolbar } from "@/components/ui/toolbar";
 import { requireRole } from "@/lib/auth/require-role";
 import { contactEmail, matchesClient } from "@/lib/scheduling/clients";
-import { slotsHref } from "@/lib/scheduling/links";
+import { slotsHref, THERAPIST_COOKIE } from "@/lib/scheduling/links";
 import { isHoldable, monthSlotsView } from "@/lib/scheduling/status";
 import {
   formatDayStep,
@@ -29,6 +33,8 @@ import {
 } from "@/lib/scheduling/time";
 import { staffPageRefusal } from "@/lib/scheduling/visibility";
 import { holdSlot } from "./actions";
+
+export const metadata: Metadata = { title: "Slots" };
 
 // Слоти терапевта на день зі статусами, клієнтом і «Held until»; «Hold» — лише для вільного слоту
 // (AC-HOLD-01–03, 07, 17, 18, 24, 32, 33). Терапевт — смугою вгорі; нижче, як у Calendly, календар місяця (тоноване коло —
@@ -51,7 +57,9 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
   ]);
   if (therapistsError) throw new Error(therapistsError.message);
   if (clientsError) throw new Error(clientsError.message);
-  const therapist = therapists.find((t) => t.id === params.therapist) ?? therapists[0];
+  // Без ?therapist= — останній обраний (cookie TherapistSelect); невідомий id — перший у списку.
+  const remembered = (await cookies()).get(THERAPIST_COOKIE)?.value;
+  const therapist = therapists.find((t) => t.id === (params.therapist ?? remembered)) ?? therapists[0];
   // Пошук клієнта для утримання: за ім'ям або email, дитину — за email опікуна (AC-CARD-02).
   // shortcut: фільтр по вже прочитаних клієнтах бачить лише перші 1000 рядків (max_rows); з такою кількістю — у запит.
   const clientQuery = typeof params.client === "string" ? params.client : "";
@@ -82,27 +90,29 @@ export default async function SlotsPage({ searchParams }: PageProps<"/slots">) {
       <AppNav role={role} name={name} />
       {/* Вибір терапевта — смугою на всю ширину під шапкою; пошук клієнта звужує список для «Hold». */}
       <Toolbar>
-        <form className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        {/* next/form — клієнтська навігація: «Назад» перемальовує смугу з адреси, а не відновлює старий вибір браузера.
+            role="search" — landmark: без нього вміст смуги поза орієнтирами сторінки (axe region). */}
+        <Form action="/slots" role="search" className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <input type="hidden" name="day" value={day} />
           {selectedSlot && <input type="hidden" name="slot" value={selectedSlot} />}
           <Label>
             Therapist
-            <Select name="therapist" defaultValue={therapist?.id}>
+            <TherapistSelect name="therapist" defaultValue={therapist?.id}>
               {therapists.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.full_name ?? t.email}
                 </option>
               ))}
-            </Select>
+            </TherapistSelect>
           </Label>
           <Label>
             Find client
-            <Input name="client" type="search" autoComplete="off" defaultValue={clientQuery} placeholder="Name or email" />
+            <Input key={clientQuery} name="client" type="search" autoComplete="off" defaultValue={clientQuery} placeholder="Name or email" />
           </Label>
           <Button type="submit" variant="secondary">
             Show
           </Button>
-        </form>
+        </Form>
       </Toolbar>
       <main className="mx-auto flex w-full max-w-page flex-1 flex-col gap-6 px-6 py-8">
         <PageHeader title="Slots" description="A therapist's day: free, held and confirmed slots." />

@@ -13,7 +13,7 @@ const FROM = new Date(Date.now() - 14 * 24 * HOUR).toISOString();
 const TO = new Date(Date.now() + 60 * 24 * HOUR).toISOString();
 let nextHour = 48;
 
-type Row = { slot_id: string; starts_at: Date; confirmed_at: Date | null; expires_at: Date | null; client_name: string | null };
+type Row = { slot_id: string; starts_at: Date; confirmed_at: Date | null; expires_at: Date | null; client_name: string | null; client_id: string | null };
 const schedule = (user: string) =>
   t.asUser<Row>(user, "select * from public.therapist_schedule($1, $2)", [FROM, TO]);
 
@@ -59,7 +59,7 @@ describe("розклад терапевта", () => {
     const own = await freeSlot(therapist1);
     await hold(own);
     const row = await rowOf(therapist1, own);
-    expect(Object.keys(row ?? {}).sort()).toEqual(["client_name", "confirmed_at", "ends_at", "expires_at", "slot_id", "starts_at"]);
+    expect(Object.keys(row ?? {}).sort()).toEqual(["client_id", "client_name", "confirmed_at", "ends_at", "expires_at", "slot_id", "starts_at"]);
     expect(JSON.stringify(row)).not.toContain("clientschedule@example.test");
   });
 
@@ -81,6 +81,26 @@ describe("розклад терапевта", () => {
       [own],
     );
     expect((await rowOf(therapist1, own))?.client_name).toBe("Client Schedule");
+  });
+
+  // Посилання з імені на картку (UX-аудит M-4): client_id — лише поки картку видно (private.is_own_client). Окремий
+  // клієнт: інакше його інші майбутні утримання з therapist1 тримали б картку видимою.
+  it("client_id є для свого клієнта і зникає, коли його єдине утримання «Held» уже почалося, а ім'я лишається", async () => {
+    const [started] = await t.asService<{ id: string }>(
+      `insert into public.clients (kind, full_name, email, birth_date, language)
+       values ('adult', 'Client Started', 'clientstarted@example.test', '1991-06-15', 'English') returning id`,
+    );
+    const own = await freeSlot(therapist1);
+    await t.asUser(scheduler1, "insert into public.holds (slot_id, client_id) values ($1, $2)", [own, started.id]);
+    expect((await rowOf(therapist1, own))?.client_id).toBe(started.id);
+    // −5 год: поточну годину вже зайняв слот тесту AC-HOLD-22 (унікальність терапевт + початок).
+    await t.asService(
+      `update public.slots set starts_at = date_trunc('hour', now()) - interval '5 hours', ends_at = date_trunc('hour', now()) - interval '4 hours' where id = $1`,
+      [own],
+    );
+    const row = await rowOf(therapist1, own);
+    expect(row?.client_name).toBe("Client Started");
+    expect(row?.client_id).toBeNull();
   });
 
   it("AC-HOLD-30: тиждень показує лише свої слоти: раніший і пізніший слот у нього не входять", async () => {

@@ -10,3 +10,12 @@ describe("Avatar: ініціали", () => {
     expect(initials("  ")).toBe("?");
   });
 });
+
+describe("Avatar: символи поза BMP", () => {
+  // Половина сурогатної пари рендериться на сервері й у браузері по-різному: React падає з «Hydration failed».
+  it("перша літера — цілий символ: емодзі й ієрогліф 𠮷 (U+20BB7) не ріжуться навпіл", () => {
+    expect(initials("🌻 Daisy Field")).toBe("🌻D");
+    expect(initials("𠮷田 Hanako")).toBe("𠮷H");
+    expect(initials("𠮷田")).toBe("𠮷田");
+  });
+});

@@ -1,3 +1,6 @@
+// Cookie з останнім обраним терапевтом на /slots: повернення через меню відкриває того самого (ставить TherapistSelect).
+export const THERAPIST_COOKIE = "slots_therapist";
+
 // Адреса тижня в розкладі терапевта.
 export const scheduleHref = (monday: string) => `/schedule?${new URLSearchParams({ week: monday })}`;
 

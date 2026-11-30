@@ -26,12 +26,16 @@ export function ClientCardForm({ today, initial = {} }: { today: string; initial
   const [state, action, pending] = useActionState(createClientCard, { error: null, errors: {}, values: initial });
   const v = state.values;
   const message = messageFor(state.error);
-  const fieldError = (name: keyof CardFormState["errors"]) => (
-    <FieldError id={`${name}-error`}>{messageFor(state.errors[name])}</FieldError>
-  );
+  // Ім'я й email опікуна стоять поруч: однаковий текст пари — один раз, під email, а ім'я посилається на нього.
+  const sharesGuardianError = (name: keyof CardFormState["errors"]) =>
+    name === "guardian_name" && state.errors.guardian_name === state.errors.guardian_email;
+  const fieldError = (name: keyof CardFormState["errors"]) =>
+    sharesGuardianError(name) ? null : <FieldError id={`${name}-error`}>{messageFor(state.errors[name])}</FieldError>;
   // Поле з помилкою: зчитувач екрана позначає його й читає текст під час навігації формою.
   const invalid = (name: keyof CardFormState["errors"]) =>
-    state.errors[name] ? { "aria-invalid": true, "aria-describedby": `${name}-error` } : {};
+    state.errors[name]
+      ? { "aria-invalid": true, "aria-describedby": sharesGuardianError(name) ? "guardian_email-error" : `${name}-error` }
+      : {};
 
   return (
     // noValidate: порожні й некоректні поля відхиляє дія, і планувальник бачить текст PM, а не підказку браузера.
@@ -57,27 +61,25 @@ export function ClientCardForm({ today, initial = {} }: { today: string; initial
           </Label>
           {fieldError("full_name")}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1">
-            <Label>
-              Date of birth
-              <Input name="birth_date" type="date" max={today} defaultValue={v.birth_date} required {...invalid("birth_date")} />
-            </Label>
-            {fieldError("birth_date")}
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label>
-              Session language
-              <Select name="language" defaultValue={v.language ?? ""} required {...invalid("language")}>
-                <option value="" disabled>
-                  Choose a language
-                </option>
-                <option value="English">English</option>
-                <option value="Spanish">Spanish</option>
-              </Select>
-            </Label>
-            {fieldError("language")}
-          </div>
+        <div className="flex flex-col gap-1">
+          <Label>
+            Date of birth
+            <Input name="birth_date" type="date" max={today} defaultValue={v.birth_date} required {...invalid("birth_date")} />
+          </Label>
+          {fieldError("birth_date")}
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label>
+            Session language
+            <Select name="language" defaultValue={v.language ?? ""} required {...invalid("language")}>
+              <option value="" disabled>
+                Choose a language
+              </option>
+              <option value="English">English</option>
+              <option value="Spanish">Spanish</option>
+            </Select>
+          </Label>
+          {fieldError("language")}
         </div>
       </Card>
       <Card title="Contact">

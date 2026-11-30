@@ -2,13 +2,15 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 
 const VARIANTS = {
-  primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
+  // Прозора рамка проявляється в режимі forced-colors (Windows High Contrast), де тло прибрано: кнопка лишається кнопкою.
+  primary: "border border-transparent bg-primary text-primary-foreground hover:bg-primary-hover",
   secondary: "border border-input bg-card text-foreground hover:bg-muted",
   // Тиха дія без рамки: «Sign out», кроки днями.
   ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
 };
-// md — висота поля вводу (h-10), тож кнопка стає в один ряд із полями; sm — дії в рядках списку й у шапці.
-const SIZES = { md: "h-10 px-4", sm: "h-8 px-3" };
+// md — висота поля вводу (h-10), тож кнопка стає в один ряд із полями; sm — дії в рядках списку й у шапці: h-8 від sm.
+// На телефоні обидва — h-11 (44px, ціль дотику).
+const SIZES = { md: "h-11 px-4 sm:h-10", sm: "h-11 px-3 sm:h-8" };
 
 type Look = { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };
 const look = ({ variant = "primary", size = "md" }: Look) =>

@@ -1,15 +1,14 @@
 import { TimeIcon } from "@/components/ui/icons";
-import { formatPracticeDateTime } from "@/lib/scheduling/time";
+import { PracticeDateTime } from "./practice-date-time";
 
-// «Held until» утримання — момент створення плюс 24 години за LA (AC-HOLD-02): слоти, розклад і список утримань. Дата
-// й час не рвуться всередині; у вузькій колонці тижня час переходить під дату.
+// «Held until» утримання — момент створення плюс 24 години за LA (AC-HOLD-02) у слоті дня й тижня. Дата й час не рвуться
+// всередині; у вузькій колонці тижня час переходить під дату. У списку утримань «Held until» — колонка рядка.
 export function HeldUntil({ expiresAt }: { expiresAt: string }) {
-  const [date, time] = formatPracticeDateTime(new Date(expiresAt)).split(" ");
   return (
     <span className="inline-flex items-start gap-1 text-xs text-muted-foreground tabular-nums">
       <TimeIcon />
       <span>
-        Held until <span className="whitespace-nowrap">{date}</span> <span className="whitespace-nowrap">{time}</span>
+        Held until <PracticeDateTime at={expiresAt} />
       </span>
     </span>
   );

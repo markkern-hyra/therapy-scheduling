@@ -11,6 +11,8 @@ type WeekSlot = {
   ends_at: string;
   status: SlotStatus;
   client_name: string | null;
+  // Лише свій клієнт (картку видно, private.is_own_client): тоді ім'я — посилання на картку.
+  client_id?: string | null;
   expires_at: string | null;
 };
 
@@ -45,6 +47,7 @@ export function WeekCalendar({ days, today }: { days: { day: string; slots: Week
                       <SlotEvent
                         status={slot.status}
                         clientName={slot.client_name}
+                        clientHref={slot.client_id ? `/clients/${slot.client_id}` : undefined}
                         expiresAt={slot.expires_at}
                         time={`${start}–${formatPracticeTime(new Date(slot.ends_at))}`}
                         stacked
