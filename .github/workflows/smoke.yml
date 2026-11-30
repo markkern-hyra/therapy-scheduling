@@ -67,6 +67,8 @@ jobs:
       PROD_URL: ${{ vars.PROD_URL }}
       # Очікуваний коміт: щойно розгорнутий (status / repository_dispatch) або HEAD main (schedule, ручний запуск з main).
       EXPECT_SHA: ${{ github.event.client_payload.git.sha || github.event.sha || github.sha }}
+      # Прод ходить лише в прод-базу (дія з postmortem docs/incidents/2026-11-30-staging-supabase-url.md).
+      EXPECT_SUPABASE_REF: ${{ vars.SUPABASE_PROD_REF }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -133,6 +135,9 @@ jobs:
       DEPLOY_ENV: ${{ github.event.client_payload.environment || 'manual' }}
       DEPLOY_BRANCH: ${{ github.event.client_payload.git.ref || '' }}
       SMOKE_TARGET: deploy
+      # Preview і staging ходять лише в базу staging: supabaseRef деплою інший чи порожній — червоний smoke з назвою
+      # змінної (дія з postmortem docs/incidents/2026-11-30-staging-supabase-url.md).
+      EXPECT_SUPABASE_REF: ${{ vars.SUPABASE_STAGING_REF }}
     steps:
       # repository_dispatch завжди бере останній коміт main — нам звідти потрібен лише scripts/smoke.mjs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
