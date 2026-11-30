@@ -184,10 +184,15 @@ jobs:
                > /dev/null 2> "$RUNNER_TEMP/psql.err"; then
             echo "Дані завантажено ($SCOPE)."
           else
-            # Лише початок першого рядка помилки, до першої лапки, і назви об'єктів бази з нього (relation, column,
-            # constraint — лише [a-z0-9_.]): значення з рядків даних у журнал не потрапляють.
+            # Лише початок першого рядка помилки, до першої лапки, і назви об'єктів бази (relation, column, constraint —
+            # лише [a-z0-9_.]) — і то лише з повідомлень, перший рядок яких містить тільки ідентифікатори. Інші
+            # (invalid input syntax, invalid input value for enum, out of range…) повторюють значення з рядка даних.
             first=$(head -n 1 "$RUNNER_TEMP/psql.err")
-            names=$(printf '%s' "$first" | grep -oE '(relation|column|constraint) "[a-z0-9_.]+"' | tr '\n' ' ' || true)
+            names=''
+            case "$first" in
+              *'ERROR:  column "'*'" of relation "'*|*'ERROR:  new row for relation "'*|*'ERROR:  relation "'*'" does not exist'*|*'ERROR:  duplicate key value violates unique constraint "'*)
+                names=$(printf '%s' "$first" | grep -oE '(relation|column|constraint) "[a-z0-9_.]+"' | tr '\n' ' ' || true) ;;
+            esac
             echo "::error title=restore::Завантаження не вдалося (scope=$SCOPE): $(printf '%s' "$first" | cut -d'"' -f1 | cut -c1-160) ${names}"
             echo "Якщо scope=all падає на таблицях auth.* — запустіть з scope=public (див. restore-drill.md)."
             exit 1
